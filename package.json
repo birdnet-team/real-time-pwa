@@ -4,11 +4,13 @@
   "private": true,
   "scripts": {
     "build": "eleventy",
+    "test:e2e": "node --test tests/e2e/*.test.mjs",
     "serve": "eleventy --serve --port=8080",
     "watch": "eleventy --watch"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.1.0"
+    "@11ty/eleventy": "^3.1.0",
+    "playwright": "1.48.2"
   },
   "dependencies": {
     "@tensorflow/tfjs": "^4.22.0",
