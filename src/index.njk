@@ -104,7 +104,7 @@ permalink: "/"
       <div class="col-12">
         <div class="d-flex justify-content-between">
           <label for="thresholdRange" class="form-label" data-i18n="lbl_threshold">Threshold</label>
-          <span class="small text-muted">≥ <span class="form-range-value" id="thresholdValue">15%</span></span>
+          <span class="small text-muted">≥ <span class="form-range-value" id="thresholdValue">35%</span></span>
         </div>
         <input type="range" class="form-range" id="thresholdRange" min="5" max="95" step="5">
         <div class="form-text small" data-i18n="msg_threshold_hint">Minimum confidence score required to show a detection.</div>
@@ -120,14 +120,14 @@ permalink: "/"
         <div class="form-text small" data-i18n="msg_sensitivity_hint">Higher sensitivity detects more birds but may increase false positives.</div>
       </div>
 
-      <!-- Inference Interval -->
+      <!-- Inference Rate -->
       <div class="col-12">
         <div class="d-flex justify-content-between">
-          <label for="inferenceIntervalRange" class="form-label" data-i18n="lbl_inference_interval">Inference Interval</label>
-          <span class="small text-muted"><span class="form-range-value" id="inferenceIntervalValue">500 ms</span></span>
+          <label for="inferenceRateRange" class="form-label" data-i18n="lbl_inference_rate">Inference Rate</label>
+          <span class="small text-muted"><span class="form-range-value" id="inferenceRateValue">1.0 Hz</span></span>
         </div>
-        <input type="range" class="form-range" id="inferenceIntervalRange" min="100" max="3000" step="100">
-        <div class="form-text small" data-i18n="msg_inference_interval_hint">How often the model analyzes audio. Lower values are more responsive but use more battery.</div>
+        <input type="range" class="form-range" id="inferenceRateRange" min="0.1" max="1" step="0.1">
+        <div class="form-text small" data-i18n="msg_inference_rate_hint">How many times per second the model analyzes the last 3 seconds. Lower values use less battery. If the device cannot keep up, the rate is lowered automatically.</div>
       </div>
 
       <!-- Mic Gain -->
@@ -285,4 +285,5 @@ permalink: "/"
   </span>
 </button>
 
+<script type="module" src="{{ '/js/birdnet/detector.js' | url }}"></script>
 <script type="module" src="{{ '/js/birdbox/birdbox-live.js' | url }}"></script>

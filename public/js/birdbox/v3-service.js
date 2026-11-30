@@ -1,12 +1,13 @@
 /**
- * BirdNET V3.0 for BirdBox's boxes: model download, one inference worker, and
- * the scoring of single boxes (scoreBox). The model takes audio of any length,
- * so a box is scored on its own time span and frequency band, without the
- * parts of it that belong to other boxes.
+ * BirdNET V3.0: model download, one inference worker, the detection's windows
+ * (scoreWindow) and the scoring of BirdBox's single boxes (scoreBox). The model
+ * takes audio of any length, so a box is scored on its own time span and
+ * frequency band, without the parts of it that belong to other boxes. Both
+ * share the one worker (it holds about 500 MB); the detection's windows go first.
  * Ported from the BirdNET website (birdnet-team/birdnet-website, dev branch):
  * public/js/demo/v3-service.js, box scoring only, with one worker (the website
- * also uses one while the microphone records: each holds about 500 MB), and
- * reading the audio of a box from the app's recent audio instead of a file.
+ * also uses one while the microphone records), and reading the audio of a box
+ * from the app's recent audio instead of a file. scoreWindow is new.
  */
 import { fetchAsset, getManifest } from './model-store.js';
 import { OrtPool } from './ort-pool.js';
@@ -107,6 +108,12 @@ class V3Service extends EventTarget {
       r.index.forEach((c, k) => { if (!(best.get(c) >= r.score[k])) best.set(c, r.score[k]); });
     }
     return [...best];
+  }
+
+  /** All classes' scores for one window of 32 kHz audio (transferred: the caller gives it up). */
+  async scoreWindow(audio, opts) {
+    const r = await this.pool.run('run', { data: audio, dims: [1, audio.length] }, [audio.buffer], opts);
+    return r.scores;
   }
 
   /** A worker was lost to a failure: start another, unless they keep failing (out of memory, most likely). */

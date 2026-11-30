@@ -1,12 +1,13 @@
 /**
- * Inference worker: one single-threaded ONNX Runtime Web (WASM) session with
- * BirdNET V3.0, which scores the audio of BirdBox's boxes. The pool in
- * ort-pool.js runs it.
+ * Inference worker: one single-threaded ONNX Runtime Web (WASM) session, with
+ * BirdNET V3.0 (the detection's windows, and the audio of BirdBox's boxes) or
+ * its geomodel. The pools in ort-pool.js run it.
  * Ported from the BirdNET website (birdnet-team/birdnet-website, dev branch):
- * public/js/demo/ort-worker.js, box scoring only.
+ * public/js/demo/ort-worker.js, box scoring only; 'run' is new.
  *
  * Messages in:
  *   { type: 'init', ortModule, wasmPaths, model: ArrayBuffer, config }
+ *   { type: 'run', id, data: Float32Array, dims }   the whole output for one input
  *   { type: 'v3box', id, audio: Float32Array, sampleRate, flo, fhi, cuts: Float32Array, min }
  * Messages out: { type: 'ready', ms } | { type: 'result', id, ... } | { type: 'error', id, error }
  */
@@ -52,7 +53,15 @@ async function runV3Box(msg) {
   return [{ index, score }, [index.buffer, score.buffer]];
 }
 
-const handlers = { v3box: runV3Box };
+/** The model on one input tensor: its whole output, such as all classes' scores. */
+async function run(msg) {
+  const input = new ort.Tensor('float32', msg.data, msg.dims);
+  const out = await session.run({ [config.input]: input }, [config.output]);
+  const scores = Float32Array.from(out[config.output].data);
+  return [{ scores }, [scores.buffer]];
+}
+
+const handlers = { run, v3box: runV3Box };
 
 self.onmessage = async ({ data: msg }) => {
   if (msg.type === 'init') {

@@ -8,18 +8,17 @@
    1. CONFIGURATION & VERSIONING
    ========================================================================== */
 
-const APP_VERSION = "v0.3.0";   // Increment on app code changes
-const MODEL_VERSION = "v2.4";    // Increment only when model files change
-const ORT_VERSION = "1.30.0";    // onnxruntime-web, for BirdBox (package.json)
+const APP_VERSION = "v0.4.0";   // Increment on app code changes
+const ORT_VERSION = "1.30.0";    // onnxruntime-web, which runs the models (package.json)
 
 const APP_CACHE_NAME = `birdnet-app-${APP_VERSION}`;
-const MODEL_CACHE_NAME = `birdnet-model-${MODEL_VERSION}`;
 const IMAGE_CACHE_NAME = "birdnet-images-v2";
-// ONNX Runtime Web: only fetched once BirdBox is switched on, then kept
+// ONNX Runtime Web: fetched on first use, then kept
 const ORT_CACHE_NAME = `birdnet-ort-${ORT_VERSION}`;
-// BirdBox and BirdNET V3.0 models: js/birdbox/model-store.js fetches, checks and keeps them itself
+// BirdNET V3.0, its geomodel and BirdBox: js/birdbox/model-store.js fetches, checks and keeps them itself
 const BIRDBOX_MODEL_CACHE_NAME = "birdnet-live-birdbox-models-v1";
-// Name prefixes of every cache this app has created, current and earlier versions.
+// Name prefixes of every cache this app has created, current and earlier versions
+// ("birdnet-model-" held BirdNET V2.4 until v0.3.0: activate deletes it).
 // Other apps on the same origin (birdnet-team.github.io) share the cache storage,
 // so cleanup and purge must only ever touch these.
 const OWN_CACHE_PREFIXES = ["birdnet-app-", "birdnet-model-", "birdnet-images-", "birdnet-rt-", "birdnet-ort-", "birdnet-live-birdbox-models-"];
@@ -51,8 +50,8 @@ const CORE_URLS = [
   "vendor/d3/d3.min.js",
   "vendor/bootstrap/bootstrap.bundle.min.js",
   "js/app.js",
-  "js/birdnet-worker.js",
-  "js/tfjs-4.14.0.min.js",
+  "js/birdnet/detector.js",
+  "js/birdnet/post-process.js",
   "js/birdbox/birdbox-fusion.js",
   "js/birdbox/birdbox-live.js",
   "js/birdbox/birdbox-service.js",
@@ -76,33 +75,6 @@ const CORE_URLS = [
   "locales/ru.json"
 ];
 
-// Model Files & Labels (Large, rarely changed)
-const MODEL_URLS = [
-  "models/birdnet/group1-shard1of13.bin",
-  "models/birdnet/group1-shard2of13.bin",
-  "models/birdnet/group1-shard3of13.bin",
-  "models/birdnet/group1-shard4of13.bin",
-  "models/birdnet/group1-shard5of13.bin",
-  "models/birdnet/group1-shard6of13.bin",
-  "models/birdnet/group1-shard7of13.bin",
-  "models/birdnet/group1-shard8of13.bin",
-  "models/birdnet/group1-shard9of13.bin",
-  "models/birdnet/group1-shard10of13.bin",
-  "models/birdnet/group1-shard11of13.bin",
-  "models/birdnet/group1-shard12of13.bin",
-  "models/birdnet/group1-shard13of13.bin",
-  "models/birdnet/model.json",
-  "models/birdnet/area-model/group1-shard1of2.bin",
-  "models/birdnet/area-model/group1-shard2of2.bin",
-  "models/birdnet/area-model/model.json",
-  "models/birdnet/labels/en_us.txt",
-  "models/birdnet/labels/en_uk.txt",
-  "models/birdnet/labels/de.txt",
-  "models/birdnet/labels/fr.txt",
-  "models/birdnet/labels/es.txt",
-  "models/birdnet/labels/it.txt"
-];
-
 /* =========================================================================
    3. LIFECYCLE EVENTS
    ========================================================================== */
@@ -112,24 +84,10 @@ self.addEventListener("install", (event) => {
   if (!ENABLE_CACHING) return;
 
   event.waitUntil((async () => {
-    // 1. Cache App Core: from the server, not the browser's HTTP cache, which may
+    // Cache App Core: from the server, not the browser's HTTP cache, which may
     //    still hold files of the previous version (GitHub Pages lets it keep them 10 minutes)
     const appCache = await caches.open(APP_CACHE_NAME);
     await appCache.addAll(CORE_URLS.map(url => new Request(url, { cache: "reload" })));
-    
-    // 2. Cache Model (separately to avoid re-downloading on app updates)
-    const modelCache = await caches.open(MODEL_CACHE_NAME);
-    for (const url of MODEL_URLS) {
-      const match = await modelCache.match(url);
-      if (!match) {
-        try {
-          const resp = await fetch(url, { cache: "no-cache" });
-          if (resp.ok) await modelCache.put(url, resp);
-        } catch (e) {
-          console.warn("[SW] Model precache skipped:", url);
-        }
-      }
-    }
   })());
 });
 
@@ -139,7 +97,7 @@ self.addEventListener("activate", (event) => {
       await purgeAllCaches();
     } else {
       // Cleanup old caches
-      const keep = new Set([APP_CACHE_NAME, MODEL_CACHE_NAME, IMAGE_CACHE_NAME, ORT_CACHE_NAME, BIRDBOX_MODEL_CACHE_NAME]);
+      const keep = new Set([APP_CACHE_NAME, IMAGE_CACHE_NAME, ORT_CACHE_NAME, BIRDBOX_MODEL_CACHE_NAME]);
       const keys = await ownCacheKeys();
       await Promise.all(keys.filter(k => !keep.has(k)).map(k => caches.delete(k)));
     }
@@ -174,25 +132,19 @@ self.addEventListener("fetch", (event) => {
     ? url.pathname.slice(scopePath.length)
     : url.pathname.replace(/^\/+/, "");
 
-  // B. Model Files -> Cache First
-  if (MODEL_URLS.includes(rel)) {
-    event.respondWith(handleCacheFirst(request, MODEL_CACHE_NAME, rel));
-    return;
-  }
-
-  // C. Core App Assets -> Stale-While-Revalidate
+  // B. Core App Assets -> Stale-While-Revalidate
   if (CORE_URLS.includes(rel)) {
     event.respondWith(handleStaleWhileRevalidate(request, APP_CACHE_NAME, rel));
     return;
   }
 
-  // D. ONNX Runtime Web (BirdBox) -> Cache First, cached on first use
+  // C. ONNX Runtime Web -> Cache First, cached on first use
   if (rel.startsWith("vendor/onnxruntime-web/")) {
     event.respondWith(handleCacheFirst(request, ORT_CACHE_NAME, rel));
     return;
   }
 
-  // E. Navigation/Others -> Network First with Fallback
+  // D. Navigation/Others -> Network First with Fallback
   event.respondWith(handleNetworkFirst(request));
 });
 
@@ -241,8 +193,8 @@ async function handleStaleWhileRevalidate(request, cacheName, relPath) {
 /**
  * A cached response as the answer to this request. A response straight from the cache
  * carries the URL it was stored under, without the request's query string, and a worker
- * started from it sees that URL as its location: birdnet-worker.js then loses its
- * parameters (?tf=…&root=…&lang=…). A new Response has no URL, so the browser gives it
+ * started from it sees that URL as its location and loses its parameters (as BirdNET
+ * V2.4's worker did, until v0.3.0). A new Response has no URL, so the browser gives it
  * the request's.
  */
 function asRequested(response) {

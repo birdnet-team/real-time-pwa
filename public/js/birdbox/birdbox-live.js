@@ -14,16 +14,14 @@
  * - BirdNET V3.0 scores every box on its own audio: its time span (at least 1 s),
  *   with everything outside its frequency band, and the parts that smaller boxes
  *   inside it cover, replaced by background noise (region-cut.js). Only birds count.
- * - A box is named after its best-scoring bird among the species the recording surely
- *   holds: those that are the best bird of some box at the species confidence (a
- *   setting, 0.7 by default as on the website) or more. Such a species names a box
- *   from half that score.
- *   With the geolocation filter on, only species the app's location model expects
- *   there are candidates.
+ * - A box is named after its best-scoring bird among the species on the app's
+ *   detection list since listening started (setHeard): BirdNET V3.0 on the whole
+ *   windows, after the app's threshold and location filter. Among those, any of the
+ *   box's CANDIDATES best scores names it. Unlike the website, which takes the
+ *   species from the boxes themselves, a box is named after what the list shows.
  *
  * Unlike the website, the app listens for as long as the person wants, so audio and
- * boxes are kept for KEEP_SECONDS only (the spectrogram shows at most 60 s), and the
- * "surely held" species are those of the whole time the app listens.
+ * boxes are kept for KEEP_SECONDS only (the spectrogram shows at most 60 s).
  *
  * The page (app.js, a classic script) uses it through window.BirdBoxLive.
  */
@@ -37,8 +35,6 @@ import { getManifest } from './model-store.js';
 
 const CONF = 0.15;            // BirdBox's confidence until the app sets it (setBoxes): the website's default
 const PHRASE_GAP = 0.05;      // seconds: BirdBox's phrase gap until the app sets it, the website's default
-const SPECIES_CONF = 0.7;     // species confidence until the app sets it (setSure): the website's default
-const SPECIES_LOW = 0.5;      // a species surely in the recording names a box from this share of the species confidence
 const MIN_SCORE = 0.05;       // BirdNET V3.0 scores below this are not kept
 const CANDIDATES = 5;         // species a box offers, best first
 const HOP = 1.5;              // seconds from one BirdBox window to the next
@@ -52,8 +48,7 @@ const SCORE_TRIES = 2;        // a box whose scoring failed this often gets no s
 const SCORING_AHEAD = 2;      // boxes queued for BirdNET V3.0 at a time
 const RETRY_MS = 10000;       // after BirdNET V3.0 failed, wait this long before trying again; twice as long each time in a row
 const RETRY_MAX_MS = 160000;
-const IDLE_RELEASE_MS = 120000;   // the workers (BirdNET V3.0 alone holds about 500 MB) stop this long after listening stops
-const GEO_THRESHOLD = 0.05;   // the location model's score from which the app counts a species as expected (renderDetections)
+const IDLE_RELEASE_MS = 120000;   // BirdBox's worker stops this long after listening stops (BirdNET V3.0's belongs to the detection)
 const POP_MS = 420;           // a new box pops in over this time
 const NONE = -1;              // no species for a box
 const SPECIES_COLORS = ['#60a5fa', '#f87171', '#a3e635', '#c084fc', '#fb923c', '#f9a8d4', '#e7c9a0', '#818cf8'];
@@ -84,11 +79,9 @@ class BirdBoxLive {
     this.past = [];           // boxes of earlier sessions, as drawn when they ended: { t0, t1, flo, fhi, label, color }
     this.timeline = 0;        // seconds of the spectrogram the earlier sessions take: the current one starts here
     this.colors = new Map();  // species -> its color on the spectrogram
-    this.geo = null;          // scientific name -> location score, or null when the filter is off
     this.labelLang = 'en_us';
     this.conf = CONF;         // BirdBox's confidence and phrase gap (setBoxes)
     this.gap = PHRASE_GAP;
-    this.sureLevel = SPECIES_CONF;   // species confidence: a species this sure in some box names boxes (setSure)
     this.status = { state: 'off' };
     this.preloading = null;
     this.canvas = null;
@@ -123,14 +116,13 @@ class BirdBoxLive {
     this._preload();
   }
 
-  /** BirdBox off: boxes go, and so do the workers and their memory. The models stay in the cache. */
+  /** BirdBox off: boxes go, and so do its worker and its memory. The models stay in the cache. */
   disable() {
     if (!this.enabled) return;
     this.enabled = false;
     this._endSession();
     clearTimeout(this.idleTimer);
     birdbox.stop();
-    v3.stop();
     this.past = [];
     this.timeline = 0;
     this.colors.clear();
@@ -194,7 +186,6 @@ class BirdBoxLive {
     this.idleTimer = setTimeout(() => {
       if (this.session?.open) return;
       birdbox.stop();
-      v3.stop();
     }, IDLE_RELEASE_MS);
     if (this.enabled && this.status.state !== 'loading' && this.status.state !== 'error') this._setStatus({ state: 'ready' });
     this.requestDraw();
@@ -230,7 +221,7 @@ class BirdBoxLive {
       data: new Float32Array(0), rows: 0, next: 0, fusion: {}, analyzedTo: null,   // its windows' boxes, in stream time
       songs: [], pending: new Set(), sounds: new Map(), born: new Map(),
       scores: new Map(), candidates: new Map(), wanted: new Map(), scoring: new Set(), failed: new Map(),
-      sure: new Set(), retryAt: 0, retryMs: RETRY_MS, pumping: false, wake: null, loop: null,
+      heard: new Set(), retryAt: 0, retryMs: RETRY_MS, pumping: false, wake: null, loop: null,
     };
   }
 
@@ -438,8 +429,6 @@ class BirdBoxLive {
       s.retryMs = RETRY_MS;
       s.scoring.delete(key);
       s.wanted.delete(key);
-      const top = this._candidates(s, key)?.[0];
-      if (top && top.p >= this.sureLevel) s.sure.add(top.s);
       this.requestDraw();
     } catch (err) {
       if (this.session !== s || err.cancelled) return;
@@ -467,31 +456,28 @@ class BirdBoxLive {
     s.retryMs = Math.min(RETRY_MAX_MS, 2 * s.retryMs);
   }
 
-  /** Up to CANDIDATES species for a box, best first, within the location filter; null while it is to be scored. */
+  /** Up to CANDIDATES species for a box, best first; null while it is to be scored. */
   _candidates(s, key) {
     let cands = s.candidates.get(key);
     if (cands) return cands;
     const birds = s.scores.get(key);
     if (!birds) return null;
-    const geo = this.geo;
-    cands = birds.filter(([c]) => !geo || (geo.get(catalog.sci[c]) ?? -1) >= GEO_THRESHOLD)
-      .map(([c, p]) => ({ s: c, p })).sort((a, b) => b.p - a.p).slice(0, CANDIDATES);
+    cands = birds.map(([c, p]) => ({ s: c, p })).sort((a, b) => b.p - a.p).slice(0, CANDIDATES);
     s.candidates.set(key, cands);
     return cands;
   }
 
   /**
    * The species BirdNET V3.0 gives a box, or NONE: its best-scoring bird among the
-   * species the recording surely holds, from SPECIES_LOW of the species confidence.
-   * A single box is short, and its best bird at a middling score is often wrong; a
-   * species that is also heard clearly elsewhere is right far more often (see the
-   * website's README for the numbers).
+   * species on the detection list since listening started. A single box is short,
+   * and its best bird at a middling score is often wrong; a species the whole
+   * windows also show is right far more often.
    */
   _suggested(s, b) {
     const sound = s.sounds.get(b), cands = sound && this._candidates(s, sound.key);
     if (!cands?.length) return NONE;
-    const pick = cands.find(c => s.sure.has(c.s));
-    return pick && pick.p >= SPECIES_LOW * this.sureLevel ? pick.s : NONE;
+    const pick = cands.find(c => s.heard.has(c.s));
+    return pick ? pick.s : NONE;
   }
 
   _color(species) {
@@ -503,16 +489,15 @@ class BirdBoxLive {
   /* ---------------- settings from the page ---------------- */
 
   /**
-   * The location filter: a Map of scientific name -> the app's location score
-   * (BirdNET V2.4's area model), or null when it is off. A species the location
-   * model does not know is not suggested while the filter is on.
+   * Species on the app's detection list (label indices): they name boxes from now
+   * on, and the boxes already drawn at once. Only birds name boxes.
    */
-  setGeo(scores) {
-    this.geo = scores && scores.size ? scores : null;
+  setHeard(indices) {
     const s = this.session;
-    if (!s) return;
-    s.candidates.clear();
-    this._findSure(s);
+    if (!s?.open) return;
+    let added = false;
+    for (const i of indices) if (catalog.cls?.[i] === catalog.aves && !s.heard.has(i)) { s.heard.add(i); added = true; }
+    if (added) this.requestDraw();
   }
 
   /**
@@ -528,27 +513,6 @@ class BirdBoxLive {
     if (!s || !s.rows) return;
     s.fusion = {};   // fused with the old values: anew
     this._update(s, true);
-  }
-
-  /**
-   * The species confidence (0..1), the app's detection threshold: a box gets a
-   * species once BirdNET V3.0 has been this sure of that species in some box, and its
-   * own score is at least half of it. Boxes already scored are named again at once.
-   */
-  setSure(level) {
-    if (!(level > 0 && level <= 1) || level === this.sureLevel) return;
-    this.sureLevel = level;
-    if (this.session) this._findSure(this.session);
-  }
-
-  /** The species the session surely holds, found again from all scores. */
-  _findSure(s) {
-    s.sure = new Set();
-    for (const key of s.scores.keys()) {
-      const top = this._candidates(s, key)?.[0];
-      if (top && top.p >= this.sureLevel) s.sure.add(top.s);
-    }
-    this.requestDraw();
   }
 
   /** Species names in the app's label language. */
