@@ -267,16 +267,6 @@ permalink: "/"
         <input type="range" class="form-range" id="birdboxGapRange" min="0" max="1" step="0.01">
         <div class="form-text small" data-i18n="msg_birdbox_gap_hint">Calls in the same frequency band closer than this are joined into one phrase box. 0 keeps single calls.</div>
       </div>
-
-      <!-- Species threshold -->
-      <div class="col-12">
-        <div class="d-flex justify-content-between">
-          <label for="birdboxSureRange" class="form-label" data-i18n="lbl_birdbox_sure">BirdBox Species Threshold</label>
-          <span class="small text-muted">≥ <span class="form-range-value" id="birdboxSureValue">70%</span></span>
-        </div>
-        <input type="range" class="form-range" id="birdboxSureRange" min="30" max="95" step="5">
-        <div class="form-text small" data-i18n="msg_birdbox_sure_hint">A box gets a species once BirdNET V3.0 has been this sure of that species somewhere since listening started. Higher values name fewer boxes, with fewer mistakes.</div>
-      </div>
     </fieldset>
     
     <div class="d-grid mt-4">

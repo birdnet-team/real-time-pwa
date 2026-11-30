@@ -531,7 +531,7 @@ class BirdBoxLive {
   }
 
   /**
-   * The species confidence (0..1), the app's BirdBox Species Threshold: a box gets a
+   * The species confidence (0..1), the app's detection threshold: a box gets a
    * species once BirdNET V3.0 has been this sure of that species in some box, and its
    * own score is at least half of it. Boxes already scored are named again at once.
    */

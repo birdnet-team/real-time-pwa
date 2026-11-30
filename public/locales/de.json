@@ -47,8 +47,6 @@
   "lbl_birdbox_gap": "Lücke zwischen Rufen",
   "msg_birdbox_gap_hint": "Rufe im selben Frequenzband mit kleinerem Abstand werden zu einem Kasten verbunden. 0 behält einzelne Rufe.",
   "lbl_birdbox_gap_off": "aus",
-  "lbl_birdbox_sure": "BirdBox-Schwellenwert für Arten",
-  "msg_birdbox_sure_hint": "Ein Kasten erhält eine Art, sobald sich BirdNET V3.0 dieser Art seit Beginn des Zuhörens irgendwo so sicher war. Höhere Werte benennen weniger Kästen, mit weniger Fehlern.",
   "main_birdbox_off": "BirdBox nicht aktiv",
   "main_birdbox_active": "BirdBox aktiv",
   "main_birdbox_loading": "BirdBox: Modelle werden geladen… {0}%",

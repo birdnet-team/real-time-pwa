@@ -239,10 +239,9 @@ let sensitivity = store.getFloat("bn_sensitivity", 1.0); // New: Sensitivity
 let inferenceInterval = store.getFloat("bn_inference_interval", 500);
 let rumbleFilterFreq = store.getFloat("bn_rumble_freq", 200);
 let geoThreshold = store.getFloat("bn_geo_threshold", 0.05);
-let birdboxEnabled = store.getBool("bn_birdbox_enabled", false);
+let birdboxEnabled = store.getBool("bn_birdbox_enabled", false); // BirdBox boxes on the spectrogram (off by default)
 let birdboxConf = store.getFloat("bn_birdbox_conf", 0.15);  // BirdBox box confidence
 let birdboxGap = store.getFloat("bn_birdbox_gap", 0.05);    // BirdBox phrase gap, seconds
-let birdboxSure = store.getFloat("bn_birdbox_sure", 0.7);   // BirdBox species confidence // BirdBox boxes on the spectrogram (off by default)
 
 /* ==========================================================================
    5. DOM ACCESSORS
@@ -937,16 +936,12 @@ function initUIControls() {
     birdBox()?.setBoxes(birdboxConf, birdboxGap);
   }, formatPhraseGap);
 
-  bindRange("birdboxSureRange", birdboxSure * 100, (v) => {
-    birdboxSure = v / 100;
-    store.set("bn_birdbox_sure", birdboxSure);
-    birdBox()?.setSure(birdboxSure);
-  }, (v) => `${Math.round(v)}%`);
-
+  // The detection threshold is also BirdBox's species threshold
   bindRange("thresholdRange", detectionThreshold * 100, (v) => {
     detectionThreshold = v / 100;
     store.set("bn_threshold", detectionThreshold);
     renderDetections();
+    birdBox()?.setSure(detectionThreshold);
   }, (v) => `${Math.round(v)}%`);
 
   bindRange("inputGainRange", inputGain, (v) => {
@@ -1416,7 +1411,7 @@ function initBirdBox() {
     });
     bb.setLabelLang(currentLabelLang);
     bb.setBoxes(birdboxConf, birdboxGap);
-    bb.setSure(birdboxSure);
+    bb.setSure(detectionThreshold);
     updateBirdBoxGeo();
     if (birdboxEnabled) {
       bb.enable();

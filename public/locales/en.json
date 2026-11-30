@@ -47,8 +47,6 @@
   "lbl_birdbox_gap": "Phrase Gap",
   "msg_birdbox_gap_hint": "Calls in the same frequency band closer than this are joined into one phrase box. 0 keeps single calls.",
   "lbl_birdbox_gap_off": "off",
-  "lbl_birdbox_sure": "BirdBox Species Threshold",
-  "msg_birdbox_sure_hint": "A box gets a species once BirdNET V3.0 has been this sure of that species somewhere since listening started. Higher values name fewer boxes, with fewer mistakes.",
   "main_birdbox_off": "BirdBox not active",
   "main_birdbox_active": "BirdBox active",
   "main_birdbox_loading": "BirdBox: loading models… {0}%",

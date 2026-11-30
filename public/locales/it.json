@@ -47,8 +47,6 @@
   "lbl_birdbox_gap": "Pausa tra frasi",
   "msg_birdbox_gap_hint": "I richiami nella stessa banda di frequenza più vicini di così vengono uniti in un riquadro di frase. 0 mantiene i singoli richiami.",
   "lbl_birdbox_gap_off": "disattivato",
-  "lbl_birdbox_sure": "Soglia specie BirdBox",
-  "msg_birdbox_sure_hint": "Un riquadro riceve una specie quando BirdNET V3.0 è stato così sicuro di quella specie in qualche punto dall'inizio dell'ascolto. Valori più alti danno un nome a meno riquadri, con meno errori.",
   "main_birdbox_off": "BirdBox non attivo",
   "main_birdbox_active": "BirdBox attivo",
   "main_birdbox_loading": "BirdBox: caricamento dei modelli… {0}%",

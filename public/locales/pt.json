@@ -47,8 +47,6 @@
   "lbl_birdbox_gap": "Intervalo de frase",
   "msg_birdbox_gap_hint": "Chamamentos na mesma banda de frequência mais próximos do que isto são unidos numa caixa de frase. 0 mantém os chamamentos separados.",
   "lbl_birdbox_gap_off": "desligado",
-  "lbl_birdbox_sure": "Limiar de espécie do BirdBox",
-  "msg_birdbox_sure_hint": "Uma caixa recebe uma espécie quando o BirdNET V3.0 teve essa certeza sobre a espécie em algum momento desde o início da escuta. Valores mais altos dão nome a menos caixas, com menos erros.",
   "main_birdbox_off": "BirdBox inativo",
   "main_birdbox_active": "BirdBox ativo",
   "main_birdbox_loading": "BirdBox: a carregar modelos… {0}%",
