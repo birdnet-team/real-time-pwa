@@ -28,6 +28,7 @@ const SITE = join(ROOT, '_site');
 const PREFIX = '/real-time-pwa/';
 const SPECIES = 'Fringilla coelebs';
 const LOCATION = { latitude: 50.83, longitude: 12.92 };   // Chemnitz
+const ABSENT = 'Haemorhous mexicanus';   // House Finch, North American: not expected in Chemnitz
 const AUDIO = {
   url: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Fringilla_coelebs.ogg',
   sha256: '16cabff3d59a5f62293571c13045c19dad13696012376602086d4f59d7b7e884',
@@ -140,7 +141,11 @@ test('Live, BirdBox, Explore and offline in Chromium', { timeout: 10 * 60_000 },
 
   await t.test('Explore lists the species of the location', async () => {
     await page.goto(`${base}explore/`);
-    await page.locator('#exploreList .card', { hasText: SPECIES }).first().waitFor({ timeout: MODEL_TIMEOUT });
+    // Until the location's scores arrive, a version may list every species: wait for the filtered list
+    await page.waitForFunction(([here, absent]) => {
+      const text = document.getElementById('exploreList')?.textContent || '';
+      return text.includes(here) && !text.includes(absent);
+    }, [SPECIES, ABSENT], { timeout: MODEL_TIMEOUT });
     t.diagnostic(`Explore: ${await page.locator('#exploreList .card').count()} species`);
   });
 
