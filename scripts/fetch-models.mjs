@@ -1,21 +1,23 @@
 #!/usr/bin/env node
 /**
- * Fetch and prepare the ONNX models for BirdBox live detection.
+ * Fetch and prepare the app's ONNX models.
  *
  * Ported from the BirdNET website (birdnet-team/birdnet-website, scripts/fetch-models.mjs
- * on the dev branch), reduced to what this app needs: the BirdBox Just-Bird model and
- * BirdNET+ V3.0, which names the boxes. BirdNET+ V3.0 is BirdNET Live's own build of it
- * (BNL, birdnet-team/birdnet-live-app): the same audio model, labels, common names and
- * score multipliers as the app. The models are too large to keep in this repository,
- * so they are pulled from a pinned birdnet-live-app commit and a pinned BirdBox commit
- * at build time, verified by SHA-256, and written to _models/dist/ (gitignored).
- * Eleventy copies that folder to /models/ in the built site, next to the bundled
- * BirdNET V2.4 files. Downloads are cached in _models/upstream/, so repeated builds are
+ * on the dev branch), reduced to what this app needs: BirdNET+ V3.0 and its geomodel,
+ * which detect the species, and the BirdBox Just-Bird model, which draws the boxes.
+ * BirdNET+ V3.0 is BirdNET Live's own build (BNL, birdnet-team/birdnet-live-app): the
+ * same audio model, geomodel, labels, common names and score multipliers as the app.
+ * The models are too large to keep in this repository, so they are pulled from a pinned
+ * birdnet-live-app commit and a pinned BirdBox commit at build time, verified by SHA-256,
+ * and written to _models/dist/ (gitignored). Eleventy copies that folder to /models/ in
+ * the built site. Downloads are cached in _models/upstream/, so repeated builds are
  * offline and fast; CI caches the whole _models folder.
  *
  * Derived files:
  *   v3/labels.json        species table for the V3.0 audio model
  *   v3/names/<lang>.json  localized common names, aligned with labels.json
+ *   geo/<model>.onnx      the V3.0 geomodel, unchanged
+ *   geo/index.json        for each geomodel output, the audio model's label index
  *   birdbox/<model>.spectrogram.onnx, birdbox/<model>.detect.onnx
  *                         the two streaming graphs stored in the BirdBox model:
  *                         audio to spectrogram frames, and frames to the boxes
@@ -55,12 +57,16 @@ const V3_MODEL = 'BirdNET+_V3.0_Global_10K_FP16_BNL.onnx';
 const V3_LABELS = 'BirdNET+_V3.0_Global_10K_FP16_BNL_Labels.csv';
 const V3_BLACKLIST = 'BirdNET+_V3.0_Global_10K_FP16_BNL_ScoreBlacklist.json';
 const TAXONOMY = 'taxonomy.csv';   // BirdNET Live's taxonomy: the common names in other languages
+const GEO_MODEL = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL.onnx';
+const GEO_LABELS = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL_Labels.txt';
 const BIRDBOX_MODEL = 'Just-Bird_fp16.onnx';
 
 const FILES = {
   v3Model: { url: lfs(LIVE_APP, `assets/models/${V3_MODEL}`), name: V3_MODEL, sha256: 'fa5611f56f8f84c0f36d6a40aed1e21e3abcf67340779dca084f4cccab8d1231' },
   v3Labels: { url: raw(LIVE_APP, `assets/models/${V3_LABELS}`), name: V3_LABELS, sha256: '755942fd8c919ed532b88604a01e402e61ecb951e12e5371f963b4793c22646d' },
   v3Blacklist: { url: raw(LIVE_APP, `assets/models/${V3_BLACKLIST}`), name: V3_BLACKLIST, sha256: '015e4b70aac84519a4173b78e6485527e0d6d676e3346153cf81a5b1893ef3d6' },
+  geoModel: { url: lfs(LIVE_APP, `assets/models/${GEO_MODEL}`), name: GEO_MODEL, sha256: '86a074fe542207e10a01bc073265dbf6338c8da04d31682c7821874430e0678e' },
+  geoLabels: { url: raw(LIVE_APP, `assets/models/${GEO_LABELS}`), name: GEO_LABELS, sha256: '1f7460c1b47b40f8aafcd6a90a08c7415484bc172bb55d61ccec6a57903fc9a7' },
   taxonomy: { url: raw(LIVE_APP, `assets/models/${TAXONOMY}`), name: TAXONOMY, sha256: '7616d9a810e27ea8969f1bc9a205fae0d63c0500640ef0f199ce809a4639e4d2' },
   birdboxModel: { url: raw(BIRDBOX, `docs/models/${BIRDBOX_MODEL}`), name: BIRDBOX_MODEL, sha256: '34b5720cb4fb65d5201d9e9d7cecd3b670d4838552d2a84a6843964407f7e057' },
 };
@@ -414,7 +420,7 @@ function entry(relPath) {
 }
 
 async function main() {
-  console.log('Preparing BirdBox models (_models/dist)');
+  console.log('Preparing BirdNET V3.0 and BirdBox models (_models/dist)');
   mkdirSync(UPSTREAM, { recursive: true });
   const paths = {};
   for (const [key, file] of Object.entries(FILES)) paths[key] = await download(file);
@@ -422,7 +428,7 @@ async function main() {
   const current = new Set(Object.values(FILES).flatMap(f => [f.name, `${f.name}.url`]));
   for (const name of readdirSync(UPSTREAM)) if (!current.has(name)) rmSync(join(UPSTREAM, name));
 
-  // --- V3.0 audio model + labels: names the boxes --------------------------
+  // --- V3.0 audio model + labels -------------------------------------------
   const labels = parseCsv(readFileSync(paths.v3Labels, 'utf8'), ';');
   labels.forEach((l, i) => { if (+l.idx !== i) throw new Error(`V3 labels: idx ${l.idx} at row ${i}`); });
   const groupOf = l => (SOUND_GROUPS.has(l.class) ? 'Sound' : l.class);
@@ -460,6 +466,17 @@ async function main() {
     names[lang] = { coverage: +(found / labels.length).toFixed(3) };
   }
 
+  // --- V3.0 geomodel: which species to expect where and when -----------------
+  // Its outputs follow its own label list, matched to the audio model's by BirdNET ID
+  const audioIndex = new Map(labels.map((l, i) => [l.birdnet_id, i]));
+  const geoIndex = readFileSync(paths.geoLabels, 'utf8').split(/\r?\n/).filter(Boolean).map(line => {
+    const [id] = line.split('\t');
+    if (!audioIndex.has(id)) throw new Error(`Geomodel labels: ${id} is not in the audio model's labels`);
+    return audioIndex.get(id);
+  });
+  writeIfChanged(join(DIST, 'geo', GEO_MODEL), readFileSync(paths.geoModel));
+  writeIfChanged(join(DIST, 'geo', 'index.json'), JSON.stringify(geoIndex));
+
   // --- BirdBox: its two streaming graphs -------------------------------------
   // The app runs BirdBox as a stream and merges the boxes of the windows itself
   // (birdbox-fusion.js).
@@ -488,6 +505,15 @@ async function main() {
       input: 'input',
       output: 'predictions',
     },
+    geo: {
+      name: 'BirdNET+ Geomodel V3.0.5 Global 10K FP16 BNL',
+      version: '3.0.5',
+      species: geoIndex.length,
+      model: entry(`geo/${GEO_MODEL}`),
+      index: entry('geo/index.json'),
+      input: 'input',
+      output: 'probabilities',
+    },
     birdbox: {
       name: 'BirdBox Just-Bird (FP16)',
       sampleRate: 32000,
@@ -506,7 +532,7 @@ async function main() {
   writeIfChanged(join(DIST, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
   // Remove stale derived files from earlier model versions
-  for (const dir of ['v3', 'birdbox']) {
+  for (const dir of ['v3', 'geo', 'birdbox']) {
     const keep = new Set(Object.values(manifest[dir]).flatMap(v => v && typeof v === 'object' ? (v.path ? [v.path] : Object.values(v).map(x => x?.path)) : []).filter(Boolean));
     const walk = rel => readdirSync(join(DIST, rel), { withFileTypes: true }).forEach(d => {
       const p = `${rel}/${d.name}`;
@@ -515,8 +541,8 @@ async function main() {
     });
     walk(dir);
   }
-  const total = manifest.v3.model.size + manifest.birdbox.model.size + manifest.birdbox.spectrogram.size;
-  console.log(`BirdBox models ready: ${(total / 1048576).toFixed(1)} MB of ONNX models, ${Object.keys(names).length + 1} name languages`);
+  const total = manifest.v3.model.size + manifest.geo.model.size + manifest.birdbox.model.size + manifest.birdbox.spectrogram.size;
+  console.log(`Models ready: ${(total / 1048576).toFixed(1)} MB of ONNX models, ${Object.keys(names).length + 1} name languages`);
 }
 
 main().catch(err => {

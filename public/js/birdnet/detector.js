@@ -1,0 +1,269 @@
+/**
+ * BirdNET V3.0 live detection, as BirdNET Live runs it in its live mode
+ * (birdnet-team/birdnet-live-app, lib/features/inference/ and lib/features/live/):
+ *
+ * - The microphone's audio is converted to 32 kHz as it arrives and kept for
+ *   KEEP_SECONDS.
+ * - A 3 s window is analysed each time the audio has moved on by one hop: one
+ *   second at the default rate of 1 Hz (realtime_inference_scheduler.dart). The
+ *   windows come in order; when the model runs a whole hop behind for three
+ *   windows in a row, each later than the last, after cycles that took a hop or
+ *   longer, the rate drops by 0.3 Hz, down to 0.1 Hz (inference_window_driver.dart).
+ * - Each window's scores go through post-process.js: sensitivity, pooling, score
+ *   multipliers, support gate, threshold, top 10, then the adaptive location filter.
+ * - The geomodel (BirdNET+ Geomodel V3.0.5) gives every species' chance of
+ *   occurring at the location and week, for the filter and for Explore.
+ *
+ * BirdNET V3.0 runs in one worker, shared with BirdBox (birdbox/v3-service.js),
+ * and the geomodel in a small one of its own.
+ *
+ * The page (app.js, a classic script) uses it through window.BirdNETDetector.
+ */
+import { fetchAsset, fetchJson, getManifest } from '../birdbox/model-store.js';
+import { OrtPool } from '../birdbox/ort-pool.js';
+import { StreamConverter } from '../birdbox/resample.js';
+import { v3, SR } from '../birdbox/v3-service.js';
+import { catalog } from '../birdbox/species.js';
+import { Pooler, RATE, abundantFrom, adaptiveGeoFilter, geoWeek, loweredRate } from './post-process.js';
+
+const WINDOW_SECONDS = 3;
+const WINDOW = WINDOW_SECONDS * SR;
+const KEEP_SECONDS = 30;          // audio kept: windows that fall further behind are skipped
+const PRIORITY = 10;              // before BirdBox's boxes (5) in the shared worker
+const MIN_DELAY_MS = 20;          // a cycle takes at least this long (BirdNET Live's shortest wakeup)
+const RETRY_MS = 2000;            // after a failed window, wait this long
+
+class Detector {
+  constructor() {
+    this.status = { state: 'idle' };
+    this.onStatus = null;      // (status) => void
+    this.onResult = null;      // ({ detections, ms }) => void
+    this.onRateLowered = null; // (rate) => void
+    this.threshold = 0.35;
+    this.sensitivity = 1;
+    this.rate = RATE.max;
+    this.geoFilter = true;
+    this.geo = null;           // { scores: Float32Array by label index (NaN: unknown), neutral }
+    this.session = null;
+    this.loading = null;
+    this.geoLoading = null;
+    this.geoPool = null;
+  }
+
+  _setStatus(status) {
+    this.status = status;
+    this.onStatus?.(status);
+  }
+
+  /* ---------------- models ---------------- */
+
+  /** BirdNET V3.0 and its labels: downloaded (or restored from the cache) and started. */
+  load() {
+    if (!this.loading) {
+      const run = this.loading = (async () => {
+        this._setStatus({ state: 'loading', pct: 0 });
+        await catalog.load();
+        await v3.ensure(p => {
+          if (!p.cached && p.total) this._setStatus({ state: 'loading', pct: Math.min(99, Math.floor(100 * p.loaded / p.total)) });
+        });
+        this._setStatus({ state: 'ready' });
+      })();
+      run.catch(err => {
+        if (this.loading === run) this.loading = null;
+        console.error('BirdNET:', err);
+        this._setStatus({ state: 'error', message: err.message });
+      });
+    }
+    return this.loading;
+  }
+
+  /** The geomodel and the labels (Explore needs no more). */
+  loadGeo() {
+    if (!this.geoLoading) {
+      const run = this.geoLoading = (async () => {
+        const m = (await getManifest()).geo;
+        const [model, index] = await Promise.all([fetchAsset(m.model), fetchJson(m.index), catalog.load()]);
+        const pool = new OrtPool({ name: 'birdnet-geo', size: 1 });
+        await pool.start(model, { input: m.input, output: m.output });
+        this.geoPool = pool;
+        this.geoIndex = index;
+      })();
+      run.catch(err => {
+        if (this.geoLoading === run) this.geoLoading = null;
+        console.error('BirdNET geomodel:', err);
+      });
+    }
+    return this.geoLoading;
+  }
+
+  /** The location's (and this week's) chance of each species; until then and after clearLocation(), no filter. */
+  async setLocation(lat, lon, date = new Date()) {
+    await this.loadGeo();
+    const r = await this.geoPool.run('run', { data: Float32Array.from([lat, lon, geoWeek(date)]), dims: [1, 3] });
+    const scores = new Float32Array(catalog.count).fill(NaN);
+    this.geoIndex.forEach((label, k) => { scores[label] = r.scores[k]; });
+    this.geo = { scores, neutral: abundantFrom(r.scores) };
+  }
+
+  clearLocation() {
+    this.geo = null;
+  }
+
+  /** Every species with its location score (null without a location), in the label language. */
+  species() {
+    if (!catalog.count) return [];
+    const sound = catalog.classes.indexOf('Sound');
+    const list = [];
+    for (let i = 0; i < catalog.count; i++) {
+      if (catalog.cls[i] === sound) continue;
+      const g = this.geo ? this.geo.scores[i] : NaN;
+      list.push(this._describe(i, { geoscore: Number.isNaN(g) ? null : g }));
+    }
+    return list;
+  }
+
+  _describe(index, extra) {
+    return {
+      index,
+      scientificName: catalog.sci[index],
+      commonName: catalog.en[index],
+      commonNameI18n: catalog.name(index),
+      isSound: catalog.cls[index] === catalog.classes.indexOf('Sound'),
+      ...extra,
+    };
+  }
+
+  /** Common names in the app's label language. */
+  setLabelLang(lang) {
+    return catalog.setLabelLang(lang);
+  }
+
+  /* ---------------- settings ---------------- */
+
+  setThreshold(v) { if (v > 0 && v < 1) this.threshold = v; }
+  setSensitivity(v) { if (v > 0) this.sensitivity = v; }
+  setGeoFilter(on) { this.geoFilter = !!on; }
+
+  /** Windows per second (0.1-1 Hz). The next window is due one hop after the last. */
+  setRate(rate) {
+    if (!(rate >= RATE.min && rate <= RATE.max)) return;
+    this.rate = rate;
+    const s = this.session;
+    if (!s) return;
+    s.hop = Math.round(SR / rate);
+    if (s.written > s.nextEnd) s.nextEnd = s.written;
+    s.lateTakes = 0;
+  }
+
+  /* ---------------- listening ---------------- */
+
+  /** Listening starts, with audio at `sampleRate`, which push() hands in as it comes. */
+  start(sampleRate) {
+    this.stop();
+    this.session = {
+      converter: new StreamConverter(sampleRate, SR),
+      ring: new Float32Array(KEEP_SECONDS * SR), written: 0,
+      hop: Math.round(SR / this.rate), nextEnd: WINDOW,
+      pooler: new Pooler(), busy: false, retryAt: 0,
+      lateTakes: 0, prevLate: 0, lastCycleMs: null,
+    };
+  }
+
+  stop() {
+    if (!this.session) return;
+    this.session = null;
+    v3.cancel('detect');
+  }
+
+  /** Audio as it arrives, at the sample rate given to start(). */
+  push(pcm) {
+    const s = this.session;
+    if (!s) return;
+    const out = s.converter.process(pcm);
+    const n = s.ring.length;
+    for (let i = 0, w = s.written % n; i < out.length; i++, w = (w + 1) % n) s.ring[w] = out[i];
+    s.written += out.length;
+    this._pump(s);
+  }
+
+  /** Samples from..to-1 (to - from <= the ring's length) of the session's 32 kHz audio. */
+  _read(s, from, to) {
+    const n = s.ring.length, out = new Float32Array(to - from);
+    for (let i = from, k = 0; i < to; i++, k++) out[k] = s.ring[i % n];
+    return out;
+  }
+
+  /** The next window, once its audio is in and the model is free. */
+  _pump(s) {
+    if (s.busy || this.session !== s || !v3.pool || performance.now() < s.retryAt) return;
+    // Windows whose audio is already gone are skipped, not replaced by newer audio
+    const oldest = s.written - s.ring.length;
+    while (s.nextEnd - WINDOW < oldest) s.nextEnd += s.hop;
+    if (s.written < s.nextEnd) return;
+    const end = s.nextEnd, start = end - WINDOW;
+    s.nextEnd += s.hop;
+    this._trackBacklog(s, s.written - end);
+    this._run(s, start, this._read(s, start, end));
+  }
+
+  /**
+   * Lower the rate once the schedule has fallen behind for good: a whole hop late,
+   * three windows in a row, each later than the last, after cycles that each took a
+   * hop or longer (so a backlog that something else caused does not count).
+   */
+  _trackBacklog(s, late) {
+    const growing = late >= s.prevLate;
+    s.prevLate = late;
+    const slow = s.lastCycleMs != null && s.lastCycleMs * SR / 1000 >= s.hop;
+    if (late < s.hop || !growing || !slow) { s.lateTakes = 0; return; }
+    if (++s.lateTakes < RATE.lateWindowsBeforeDownshift) return;
+    s.lateTakes = 0;
+    const lowered = loweredRate(this.rate);
+    if (lowered >= this.rate) return;
+    console.info(`BirdNET: analysis ran ${(late / SR).toFixed(1)} s behind the microphone; lowering the rate from ${this.rate} to ${lowered} Hz`);
+    this.setRate(lowered);
+    this.onRateLowered?.(lowered);
+  }
+
+  async _run(s, start, audio) {
+    s.busy = true;
+    const t0 = performance.now();
+    let scores;
+    try {
+      scores = await v3.scoreWindow(audio, { gen: 'detect', priority: PRIORITY });
+    } catch (err) {
+      if (this.session !== s || err.cancelled) return;
+      console.error('BirdNET:', err);
+      s.busy = false;
+      s.retryAt = performance.now() + RETRY_MS;
+      setTimeout(() => this._pump(s), RETRY_MS + 10);
+      return;
+    }
+    if (this.session !== s) return;
+    const ms = performance.now() - t0;
+    s.lastCycleMs = ms + MIN_DELAY_MS;
+    this.onResult?.({ detections: this._detections(s, scores, start / SR), ms });
+    s.busy = false;
+    this._pump(s);
+  }
+
+  /** One window's scores to the list: pooled with the windows before, filtered by the location. */
+  _detections(s, scores, t) {
+    let found = s.pooler.push(scores, t, { threshold: this.threshold, sensitivity: this.sensitivity, multipliers: catalog.factor });
+    const sound = catalog.classes.indexOf('Sound'), isSound = i => catalog.cls[i] === sound;
+    const geo = this.geo;
+    if (geo) {
+      if (this.geoFilter) found = adaptiveGeoFilter(found, i => (Number.isNaN(geo.scores[i]) ? undefined : geo.scores[i]), geo.neutral, this.threshold, isSound);
+      // Only species both models know (BirdNET Live does this whatever the filter)
+      found = found.filter(d => isSound(d.index) || !Number.isNaN(geo.scores[d.index]));
+    }
+    return found.map(d => this._describe(d.index, {
+      confidence: d.confidence,
+      geoscore: geo && !Number.isNaN(geo.scores[d.index]) ? geo.scores[d.index] : null,
+    }));
+  }
+}
+
+const detector = new Detector();
+window.BirdNETDetector = detector;
+window.dispatchEvent(new Event('birdnetdetector-ready'));

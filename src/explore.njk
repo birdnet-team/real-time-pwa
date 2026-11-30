@@ -60,7 +60,7 @@ permalink: "/explore/"
         <input type="range" class="form-range" id="geoThresholdRange" min="1" max="25" step="1">
         <div class="form-text small">
           <span data-i18n="msg_occurrence_hint_pre">Show species with ≥ </span>
-          <span class="form-range-value" id="geoThresholdValue">5%</span>
+          <span class="form-range-value" id="geoThresholdValue">3%</span>
           <span data-i18n="msg_occurrence_hint_post"> probability</span>
         </div>
       </div>
@@ -80,3 +80,5 @@ permalink: "/explore/"
     </div>
   </div>
 </aside>
+
+<script type="module" src="{{ '/js/birdnet/detector.js' | url }}"></script>

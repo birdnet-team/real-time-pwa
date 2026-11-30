@@ -1,7 +1,8 @@
 /**
  * BirdNET Live - Main Application Script
- * Handles audio capture, TensorFlow.js worker communication,
- * spectrogram visualization, and UI rendering.
+ * Handles audio capture, the BirdNET V3.0 detection (js/birdnet/, an ES module
+ * the page loads, reached through window.BirdNETDetector), spectrogram
+ * visualization, and UI rendering.
  */
 
 /* ==========================================================================
@@ -9,9 +10,7 @@
    ========================================================================== */
 
 // Audio settings
-const SAMPLE_RATE = 48000;
-const WINDOW_SECONDS = 3;
-const WINDOW_SAMPLES = SAMPLE_RATE * WINDOW_SECONDS;
+const SAMPLE_RATE = 48000;   // the microphone's; the detection converts it to the model's 32 kHz
 
 // Species images (BirdNET Species Metadata API, same source as birdnet-live-app)
 const SPECIES_IMAGE_BASE = "https://birdnet.cornell.edu/taxonomy/api/image/";
@@ -19,10 +18,6 @@ const speciesImageUrl = (scientificName) =>
   `${SPECIES_IMAGE_BASE}${encodeURIComponent(scientificName)}?size=medium`;
 // Absolute path, so the placeholder also resolves on sub-pages like /explore/
 const PLACEHOLDER_IMAGE_URL = (window.PATH_PREFIX || "/") + "img/dummy.webp";
-
-// Inference settings
-const TEMPORAL_POOL_WINDOW = 5;    // Number of recent predictions to pool
-const USE_TEMPORAL_POOL = true;    // Enable log-mean-exp pooling
 
 // Spectrogram settings
 const SPECTRO_FFT_SIZE = 2048;
@@ -32,15 +27,15 @@ const SPECTRO_SMOOTHING = 0.0; // 0.0 = crisp details, 1.0 = very smooth
 const SPECTRO_MIN_FREQ_DEFAULT = 0;
 const SPECTRO_MAX_FREQ_DEFAULT = 12000;
 
-// Supported Languages
+// Species name languages: those BirdNET V3.0's taxonomy has names in (models/v3/names/)
 const LANG_LABELS = {
-  en_us: "English (US)", en_uk: "English (UK)", de: "Deutsch", fr: "Français",
-  es: "Español", it: "Italiano", nl: "Nederlands", pt: "Português",
-  fi: "Suomi", sv: "Svenska", no: "Norsk", da: "Dansk", pl: "Polski",
-  ru: "Русский", uk: "Українська", cs: "Čeština", sk: "Slovenčina",
-  sl: "Slovenski", hu: "Magyar", ro: "Română", tr: "Türkçe",
-  ar: "العربية", ja: "日本語", ko: "한국어", th: "ไทย", zh: "中文",
-  af: "Afrikaans"
+  en: "English", bg: "Български", ca: "Català", cs: "Čeština", cy: "Cymraeg",
+  da: "Dansk", de: "Deutsch", es: "Español", es_ES: "Español (España)",
+  es_MX: "Español (México)", es_EC: "Español (Ecuador)", et: "Eesti",
+  fa: "فارسی", fi: "Suomi", fr: "Français", hr: "Hrvatski", it: "Italiano",
+  ja: "日本語", lt: "Lietuvių", nl: "Nederlands", no: "Norsk", pl: "Polski",
+  pt: "Português", ru: "Русский", sk: "Slovenčina", sr: "Српски",
+  sv: "Svenska", tr: "Türkçe", uk: "Українська", "zh-CN": "中文"
 };
 const SUPPORTED_LABEL_LANGS = Object.keys(LANG_LABELS);
 
@@ -52,22 +47,17 @@ let translations = {};
    2. GLOBAL STATE
    ========================================================================== */
 
-// Audio & Worker State
+// Audio & Detection State
 let isListening = false;
-let workerReady = false;
-let birdnetWorker = null;
+let detectorReady = false;
+let detectorConnected = false;
 let audioContext;
 let workletNode;
 let gainNode;
 let highPassFilterNode;
-let circularBuffer;
-let circularWriteIndex = 0;
 let currentStream;
 
 // Inference State
-let lastInferenceStart = 0;
-let lastInferenceMs = null;
-let recentInferenceSets = []; // Buffer for temporal pooling
 let latestDetections = [];
 
 // Spectrogram State
@@ -99,43 +89,18 @@ const store = {
 };
 
 /**
- * Maps browser locale string (e.g., "en-US") to BirdNET label code (e.g., "en_us").
+ * The species name language for a browser locale (e.g. "de-AT" -> "de"), or for a
+ * label language stored by an older version (BirdNET V2.4's, e.g. "en_us"); English
+ * where BirdNET V3.0 has no names in it.
  */
 function mapBrowserLangToLabelLang(locale) {
-  if (!locale) return "en_us";
+  if (!locale) return "en";
+  if (SUPPORTED_LABEL_LANGS.includes(locale)) return locale;
   const l = locale.toLowerCase();
-  if (SUPPORTED_LABEL_LANGS.includes(l)) return l;
-  
+  if (l.startsWith("zh")) return "zh-CN";
   const base = l.split(/[-_]/)[0];
-  switch (base) {
-    case "en": return l.includes("gb") || l.includes("uk") ? "en_uk" : "en_us";
-    case "de": return "de";
-    case "fr": return "fr";
-    case "es": return "es";
-    case "it": return "it";
-    case "nl": return "nl";
-    case "pt": return "pt";
-    case "fi": return "fi";
-    case "sv": return "sv";
-    case "no": return "no";
-    case "da": return "da";
-    case "pl": return "pl";
-    case "ru": return "ru";
-    case "uk": return "uk";
-    case "cs": return "cs";
-    case "sk": return "sk";
-    case "sl": return "sl";
-    case "hu": return "hu";
-    case "ro": return "ro";
-    case "tr": return "tr";
-    case "ar": return "ar";
-    case "ja": return "ja";
-    case "ko": return "ko";
-    case "th": return "th";
-    case "zh": return "zh";
-    case "af": return "af";
-    default: return "en_us";
-  }
+  if (base === "nb" || base === "nn") return "no";
+  return SUPPORTED_LABEL_LANGS.includes(base) ? base : "en";
 }
 
 /**
@@ -181,7 +146,7 @@ function updateUIText() {
   
   // Update status text if not currently recording/processing
   // (Dynamic status updates will use the new translation map)
-  if (!isListening && !workerReady) {
+  if (!isListening && !detectorReady) {
     updateStatus("status_init");
   }
 }
@@ -230,15 +195,17 @@ let colormapName = store.get("bn_colormap", "viridis");
 let colormapFn = d3.interpolateViridis; // Updated in init
 
 // Model & Detection
-let currentLabelLang = store.get("bn_lang", mapBrowserLangToLabelLang(navigator.language));
+let currentLabelLang = mapBrowserLangToLabelLang(store.get("bn_lang", navigator.language));
 let geoEnabled = store.getBool("bn_geo_enabled", true);
-let detectionThreshold = store.getFloat("bn_threshold", 0.15);
-if (detectionThreshold > 1.0) detectionThreshold = 0.15; // Sanity check
+// BirdNET V3.0's scores mean something else than V2.4's: its settings start from BirdNET Live's defaults
+let detectionThreshold = store.getFloat("bn_v3_threshold", 0.35);
+if (!(detectionThreshold > 0 && detectionThreshold < 1)) detectionThreshold = 0.35; // Sanity check
 let inputGain = store.getFloat("bn_input_gain", 1.0);
-let sensitivity = store.getFloat("bn_sensitivity", 1.0); // New: Sensitivity
-let inferenceInterval = store.getFloat("bn_inference_interval", 500);
+let sensitivity = store.getFloat("bn_sensitivity", 1.0);
+let inferenceRate = store.getFloat("bn_inference_rate", 1.0);   // windows per second, 0.1-1 Hz
+if (!(inferenceRate >= 0.1 && inferenceRate <= 1)) inferenceRate = 1.0;
 let rumbleFilterFreq = store.getFloat("bn_rumble_freq", 200);
-let geoThreshold = store.getFloat("bn_geo_threshold", 0.05);
+let geoThreshold = store.getFloat("bn_v3_geo_threshold", 0.03);
 let birdboxEnabled = store.getBool("bn_birdbox_enabled", false); // BirdBox boxes on the spectrogram (off by default)
 let birdboxConf = store.getFloat("bn_birdbox_conf", 0.15);  // BirdBox box confidence
 let birdboxGap = store.getFloat("bn_birdbox_gap", 0.05);    // BirdBox phrase gap, seconds
@@ -279,7 +246,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Only run if we are on Live or Explore pages
   if (!isLive && !isExplore) return;
 
-  initWorker(); 
+  initDetector(isLive);
   setupSettingsToggle();
   initUIControls();
 
@@ -310,102 +277,72 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 /* ==========================================================================
-   7. WORKER & MODEL LOGIC
+   7. DETECTION (BirdNET V3.0, js/birdnet/detector.js)
    ========================================================================== */
 
-function initWorker(langOverride) {
-  if (birdnetWorker) {
-    try { birdnetWorker.terminate(); } catch (_) {}
-    birdnetWorker = null;
-    workerReady = false;
-    
-    // Disable record button while reloading
-    const btn = recordButtonEl();
-    if (btn) btn.disabled = true;
-  }
-  
-  const prefix = (window.PATH_PREFIX || "/");
-  const tfPath = prefix + "js/tfjs-4.14.0.min.js";
-  const root   = prefix + "models";
-  const lang   = langOverride || currentLabelLang || (navigator.language || "en-US");
-  const params = new URLSearchParams({ tf: tfPath, root, lang });
-  
-  const status = statusEl();
-  if (status) updateStatus("status_loading_percent", 0);
-  
-  birdnetWorker = new Worker(prefix + "js/birdnet-worker.js?" + params.toString());
+const detector = () => (detectorConnected ? window.BirdNETDetector : null);
 
-  birdnetWorker.onmessage = (event) => {
-    const data = event.data || {};
-    switch (data.message) {
-      case "load_model":
-      case "warmup":
-      case "load_geomodel":
-      case "load_labels":
-        if (typeof data.progress === "number") {
-          updateStatus("status_loading_percent", data.progress);
-        }
-        break;
-        
-      case "labels_loaded":
-        updateStatus("status_ready");
-        requestSpeciesList();
-        break;
-
-      case "loaded":
-        workerReady = true;
-        updateStatus("status_ready");
-        
-        // Enable record button
+/**
+ * Connects the detection module once it has loaded. The Live page loads BirdNET V3.0
+ * (about 65 MB, once; then from the cache), Explore only the geomodel.
+ */
+function initDetector(isLive) {
+  const connect = () => {
+    const d = window.BirdNETDetector;
+    if (!d || detectorConnected) return;
+    detectorConnected = true;
+    d.setThreshold(detectionThreshold);
+    d.setSensitivity(sensitivity);
+    d.setRate(inferenceRate);
+    d.setGeoFilter(geoEnabled);
+    d.onResult = onDetections;
+    d.onRateLowered = (rate) => {
+      // As BirdNET Live does: the setting follows what the device can sustain
+      inferenceRate = rate;
+      store.set("bn_inference_rate", rate);
+      const input = document.getElementById("inferenceRateRange");
+      if (input) {
+        input.value = rate;
+        input.dispatchEvent(new Event("input"));
+      }
+    };
+    d.setLabelLang(currentLabelLang).then(refreshSpeciesList, () => {});
+    if (geolocation) updateLocation();
+    if (!isLive) return;
+    d.onStatus = (status) => {
+      if (status.state === "loading") updateStatus("status_loading_percent", status.pct ?? 0);
+      else if (status.state === "ready") {
+        detectorReady = true;
+        if (!isListening) updateStatus("status_ready");
         const btn = recordButtonEl();
         if (btn) btn.disabled = false;
-
-        if (geolocation) sendAreaScores();
-        // If on explore page, request list immediately after load
-        if (document.getElementById("exploreList")) requestSpeciesList();
-        break;
-
-      case "pooled":
-        // Handle inference results
-        if (Array.isArray(data.pooled)) {
-          recentInferenceSets.push(data.pooled);
-          if (recentInferenceSets.length > TEMPORAL_POOL_WINDOW) {
-            recentInferenceSets.shift();
-          }
-        }
-        const toRender = USE_TEMPORAL_POOL
-          ? computeTemporalPooledDetections(recentInferenceSets)
-          : data.pooled;
-        renderDetections(toRender);
-        
-        if (isListening && lastInferenceStart) {
-          lastInferenceMs = Math.round(performance.now() - lastInferenceStart);
-          updateStatus("status_listening_inference", lastInferenceMs);
-        }
-        break;
-
-      case "area-scores":
-        // Geo priors updated, refresh explore list if visible (and BirdBox's location filter)
-        if (document.getElementById("exploreList") || birdboxEnabled) requestSpeciesList();
-        break;
-
-      case "species_list":
-        renderExploreList(data.list);
-        updateBirdBoxGeo();
-        break;
-    }
+      } else if (status.state === "error") updateStatus("status_worker_error");
+    };
+    updateStatus("status_loading_percent", 0);
+    d.load().catch(() => {});
   };
-
-  birdnetWorker.onerror = (err) => {
-    console.error("Worker error", err);
-    updateStatus("status_worker_error");
-  };
+  if (window.BirdNETDetector) connect();
+  else {
+    window.addEventListener("birdnetdetector-ready", connect, { once: true });
+    // The module did not load (offline before it was ever cached, or an old browser)
+    window.addEventListener("load", () => {
+      if (!detectorConnected) updateStatus("status_worker_error");
+    }, { once: true });
+  }
 }
 
-function requestSpeciesList() {
-  if (birdnetWorker) {
-    birdnetWorker.postMessage({ message: "get_species_list" });
-  }
+/** One analysed window: the list, the status line, and the species BirdBox may name boxes after. */
+function onDetections({ detections, ms }) {
+  if (!isListening) return;
+  renderDetections(detections);
+  updateStatus("status_listening_inference", Math.round(ms));
+  birdBox()?.setHeard(detections.map(d => d.index));
+}
+
+/** The species list for Explore, with the location's scores. */
+function refreshSpeciesList() {
+  const d = detector();
+  if (d && document.getElementById("exploreList")) renderExploreList(d.species());
 }
 
 /* ==========================================================================
@@ -429,7 +366,7 @@ function setupRecordButton() {
 }
 
 async function startListening() {
-  if (!workerReady) {
+  if (!detectorReady) {
     updateStatus("status_loading");
     return;
   }
@@ -486,9 +423,7 @@ function stopListening() {
 
   updateStatus("status_stopped");
 
-  // Reset State
-  lastInferenceStart = 0;
-  lastInferenceMs = null;
+  detector()?.stop();
   birdBox()?.stop();
 
   // Cleanup Audio
@@ -542,10 +477,6 @@ async function setupAudioGraphFromStream(stream) {
   // Start visualizer (Connect HighPass -> Spectrogram)
   startSpectrogram(highPassFilterNode);
 
-  // Setup circular buffer for inference
-  circularBuffer = new Float32Array(WINDOW_SAMPLES);
-  circularWriteIndex = 0;
-
   if (!audioContext.audioWorklet) {
     updateStatus("status_browser_old");
     return;
@@ -561,10 +492,7 @@ async function setupAudioGraphFromStream(stream) {
     // Handle audio data from the worklet
     workletNode.port.onmessage = (event) => {
       const input = event.data;
-      for (let i = 0; i < input.length; i++) {
-        circularBuffer[circularWriteIndex] = input[i];
-        circularWriteIndex = (circularWriteIndex + 1) % circularBuffer.length;
-      }
+      detector()?.push(input);
       if (birdboxEnabled) birdBox()?.push(input);
     };
 
@@ -573,7 +501,8 @@ async function setupAudioGraphFromStream(stream) {
     highPassFilterNode.connect(workletNode);
     workletNode.connect(audioContext.destination);
 
-    // BirdBox gets the same audio as BirdNET (after gain and rumble filter)
+    // BirdNET and BirdBox get the same audio (after gain and rumble filter)
+    detector()?.start(audioContext.sampleRate);
     if (birdboxEnabled) birdBox()?.start(audioContext.sampleRate);
 
   } catch (err) {
@@ -582,51 +511,6 @@ async function setupAudioGraphFromStream(stream) {
     return;
   }
 
-  startInferenceLoop();
-}
-
-function startInferenceLoop() {
-  const tick = () => {
-    if (!isListening || !workerReady || !circularBuffer || !birdnetWorker) return;
-    
-    const windowed = getCurrentWindow();
-    if (windowed) {
-      const geoCtx = geolocation ? {
-        latitude: geolocation.lat,
-        longitude: geolocation.lon
-      } : {};
-      
-      lastInferenceStart = performance.now();
-      birdnetWorker.postMessage(
-        { 
-          message: "predict", 
-          pcmAudio: windowed, 
-          overlapSec: 1.5, 
-          sensitivity: sensitivity, // Pass sensitivity to worker
-          ...geoCtx 
-        },
-        [windowed.buffer]
-      );
-    }
-    
-    if (isListening) setTimeout(tick, inferenceInterval);
-  };
-  tick();
-}
-
-/**
- * Extracts the most recent 3 seconds of audio from the circular buffer.
- */
-function getCurrentWindow() {
-  if (!circularBuffer) return null;
-  const result = new Float32Array(WINDOW_SAMPLES);
-  let idx = circularWriteIndex; 
-  for (let i = 0; i < WINDOW_SAMPLES; i++) {
-    // Gain is already applied by GainNode, just clamp to prevent clipping artifacts in model
-    result[i] = Math.max(-1, Math.min(1, circularBuffer[idx]));
-    idx = (idx + 1) % circularBuffer.length;
-  }
-  return result;
 }
 
 /* ==========================================================================
@@ -875,6 +759,7 @@ function initUIControls() {
     geoToggle.addEventListener("change", () => {
       geoEnabled = geoToggle.checked;
       store.set("bn_geo_enabled", geoEnabled);
+      detector()?.setGeoFilter(geoEnabled);
 
       if (geoEnabled) {
         updateGeoDisplay("status_geo_requesting", null);
@@ -886,7 +771,7 @@ function initUIControls() {
           geoWatchId = null;
         }
         updateGeoDisplay("status_geo_disabled", null);
-        updateBirdBoxGeo();
+        detector()?.clearLocation();
 
         // Handle Explore page state change
         if (document.getElementById("exploreList")) {
@@ -907,7 +792,7 @@ function initUIControls() {
   // Settings Sliders
   bindRange("geoThresholdRange", geoThreshold * 100, (v) => {
     geoThreshold = v / 100;
-    store.set("bn_geo_threshold", geoThreshold);
+    store.set("bn_v3_geo_threshold", geoThreshold);
     if (document.getElementById("exploreList")) {
       renderExploreList(null); // Re-render cached list
     }
@@ -936,12 +821,11 @@ function initUIControls() {
     birdBox()?.setBoxes(birdboxConf, birdboxGap);
   }, formatPhraseGap);
 
-  // The detection threshold is also BirdBox's species threshold
   bindRange("thresholdRange", detectionThreshold * 100, (v) => {
     detectionThreshold = v / 100;
-    store.set("bn_threshold", detectionThreshold);
+    store.set("bn_v3_threshold", detectionThreshold);
+    detector()?.setThreshold(detectionThreshold);
     renderDetections();
-    birdBox()?.setSure(detectionThreshold);
   }, (v) => `${Math.round(v)}%`);
 
   bindRange("inputGainRange", inputGain, (v) => {
@@ -957,11 +841,13 @@ function initUIControls() {
 
   bindRange("sensitivityRange", sensitivity, (v) => {
     sensitivity = v;
+    detector()?.setSensitivity(v);
   }, (v) => v.toFixed(1), "bn_sensitivity");
 
-  bindRange("inferenceIntervalRange", inferenceInterval, (v) => {
-    inferenceInterval = v;
-  }, (v) => `${Math.round(v)} ms`, "bn_inference_interval");
+  bindRange("inferenceRateRange", inferenceRate, (v) => {
+    inferenceRate = v;
+    detector()?.setRate(v);
+  }, (v) => `${v.toFixed(1)} Hz`, "bn_inference_rate");
 
   bindRange("minFreqRange", spectroMinFreq, (v) => {
     spectroMinFreq = Math.min(v, spectroMaxFreq - 100);
@@ -1020,13 +906,7 @@ function initUIControls() {
       latestDetections = [];
       renderDetections([]);
       birdBox()?.setLabelLang(currentLabelLang);
-      
-      if (birdnetWorker && workerReady) {
-        updateStatus("status_reloading_model");
-        birdnetWorker.postMessage({ message: 'load_labels', lang: currentLabelLang });
-      } else {
-        initWorker(currentLabelLang);
-      }
+      detector()?.setLabelLang(currentLabelLang).then(refreshSpeciesList, () => {});
     });
   }
 }
@@ -1109,14 +989,9 @@ function renderDetections(pooled) {
   if (!container) return;
   
   const useGeoFilter = geoEnabled && !!geolocation;
-  const all = latestDetections || [];
-
-  // Filter by Geo (if enabled) and Confidence
-  const afterGeo = useGeoFilter
-    ? all.filter(p => typeof p.geoscore === "number" && p.geoscore >= 0.05)
-    : all;
-  const afterAudio = afterGeo.filter(p => p.confidence >= detectionThreshold);
-  const top = afterAudio.sort((a, b) => b.confidence - a.confidence).slice(0, 20);
+  // The detection's list is final (threshold, location filter, top 10); a higher
+  // threshold set since the last window already applies
+  const top = (latestDetections || []).filter(p => p.confidence >= detectionThreshold);
 
   // Empty State
   if (!top.length) {
@@ -1331,15 +1206,14 @@ function getGeolocation() {
         timestamp: pos.timestamp
       };
       updateGeoDisplay("status_geo_acquired", geolocation);
-      sendAreaScores();
-      renderDetections(); // re-filter with geo prior active
+      updateLocation();
     },
     (err) => {
       console.warn("Geolocation error", err);
       geolocation = null;
       updateGeoDisplay("status_geo_failed", null);
-      renderDetections();
-      updateBirdBoxGeo();
+      detector()?.clearLocation();
+      refreshSpeciesList();
     },
     {
       enableHighAccuracy: true,
@@ -1349,25 +1223,20 @@ function getGeolocation() {
   );
 }
 
-function sendAreaScores() {
-  if (!birdnetWorker || !geolocation) return;
-  const now = new Date();
-  const startYear = new Date(now.getFullYear(), 0, 1);
-  const week = Math.min(
-    52,
-    Math.max(
-      1,
-      Math.floor((now - startYear) / (7 * 24 * 60 * 60 * 1000)) + 1
-    )
-  );
-  const hour = now.getHours();
-  birdnetWorker.postMessage({
-    message: "area-scores",
-    latitude: geolocation.lat,
-    longitude: geolocation.lon,
-    week,
-    hour
-  });
+/** The geomodel's scores for the location and this week: the location filter, and Explore's list. */
+async function updateLocation() {
+  const d = detector();
+  if (!d || !geolocation || !geoEnabled) return;
+  const { lat, lon } = geolocation;
+  try {
+    await d.setLocation(lat, lon);
+  } catch (e) {
+    console.error("Geomodel:", e);
+    return;
+  }
+  // The filter was switched off, or the position lost, while the geomodel ran
+  if (!geoEnabled || !geolocation) d.clearLocation();
+  refreshSpeciesList();
 }
 
 /* ==========================================================================
@@ -1411,8 +1280,6 @@ function initBirdBox() {
     });
     bb.setLabelLang(currentLabelLang);
     bb.setBoxes(birdboxConf, birdboxGap);
-    bb.setSure(detectionThreshold);
-    updateBirdBoxGeo();
     if (birdboxEnabled) {
       bb.enable();
       if (isListening && audioContext) bb.start(audioContext.sampleRate);
@@ -1439,8 +1306,6 @@ function setBirdBoxEnabled(on) {
   }
   if (on) {
     bb.enable();
-    updateBirdBoxGeo();
-    requestSpeciesList();
     if (isListening && audioContext) bb.start(audioContext.sampleRate);
   } else {
     bb.disable();
@@ -1475,19 +1340,6 @@ function spectrogramView() {
     maxFreq: spectroMaxFreq,
     labelLeft: 42, // the frequency axis (drawSpectrogramAxis) takes the left 40 px
   };
-}
-
-/** BirdBox suggests only species the location model expects here, while the geo filter is on. */
-function updateBirdBoxGeo() {
-  const bb = birdBox();
-  if (!bb) return;
-  if (!geoEnabled || !geolocation || !lastSpeciesList) {
-    bb.setGeo(null);
-    return;
-  }
-  bb.setGeo(new Map(lastSpeciesList
-    .filter(b => typeof b.geoscore === "number")
-    .map(b => [b.scientificName, b.geoscore])));
 }
 
 /** BirdBox's state on the main page and in the settings. */
@@ -1564,52 +1416,3 @@ window.addEventListener("pagehide", () => {
     stopListening();
   }
 });
-
-/**
- * Temporal Pooling: Log-Mean-Exp over logits.
- * Smooths predictions over time to reduce noise.
- */
-function computeTemporalPooledDetections(sets) {
-  if (!sets || !sets.length) return [];
-  if (sets.length === 1) return sets[0];
-
-  const eps = 1e-8;
-  const byIndex = new Map();
-  
-  // Group confidences by species index
-  for (let s = 0; s < sets.length; s++) {
-    for (const det of sets[s]) {
-      const idx = det.index;
-      if (!byIndex.has(idx)) {
-        byIndex.set(idx, { samples: [], ref: det });
-      }
-      byIndex.get(idx).samples.push(det.confidence);
-    }
-  }
-
-  const pooled = [];
-  for (const [idx, entry] of byIndex.entries()) {
-    const samples = entry.samples;
-    // Convert confidences to logits
-    const logits = samples.map(c => {
-      const clipped = Math.min(1 - eps, Math.max(eps, c));
-      return Math.log(clipped / (1 - clipped));
-    });
-    
-    // Log-mean-exp pooling
-    const maxLogit = Math.max(...logits);
-    const sumExp = logits.reduce((acc, l) => acc + Math.exp(l - maxLogit), 0);
-    const lme = maxLogit + Math.log(sumExp / logits.length);
-    
-    // Back to probability
-    const pooledConf = 1 / (1 + Math.exp(-lme));
-
-    pooled.push({
-      ...entry.ref,
-      confidence: pooledConf
-    });
-  }
-
-  pooled.sort((a, b) => b.confidence - a.confidence);
-  return pooled;
-}

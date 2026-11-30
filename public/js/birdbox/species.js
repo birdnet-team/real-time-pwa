@@ -6,7 +6,7 @@
  */
 import { fetchJson, getManifest } from './model-store.js';
 
-// The app's label languages (BirdNET V2.4 label files) -> V3.0 name lists, the first one shipped
+// Label languages of BirdNET V2.4's label files (the app's until v0.3.0) -> V3.0 name lists, the first one shipped
 const LABEL_TO_NAMES = {
   en_us: ['en'], en_uk: ['en'], pt: ['pt_PT', 'pt'], zh: ['zh-CN'], no: ['no'],
 };
