@@ -20,7 +20,7 @@ permalink: "/about/"
         
         <h2 class="h3 fw-bold mb-3" data-i18n="about_demo_title">What is this demo?</h2>
         <p data-i18n="about_demo_p1">
-          <strong>BirdNET Live</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. Unlike the official BirdNET app which runs natively on Android/iOS, this version runs inside Chrome, Safari, or Firefox using <strong>ONNX Runtime Web</strong>.
+          <strong>BirdNET Live</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. It runs <strong>BirdNET+ V3.0</strong>, with the same models as the BirdNET Live app for Android and iOS, inside Chrome, Safari, or Firefox using <strong>ONNX Runtime Web</strong>.
         </p>
         <p data-i18n="about_demo_p2">
           This means you can identify birds on your laptop, tablet, or phone without installing an app store application, and—crucially—<strong>without sending any audio data to a server</strong>.
@@ -33,7 +33,7 @@ permalink: "/about/"
           BirdNET is a research platform developed jointly by the <strong>K. Lisa Yang Center for Conservation Bioacoustics</strong> at the Cornell Lab of Ornithology and the <strong>Chemnitz University of Technology</strong>.
         </p>
         <p data-i18n="about_birdnet_p2">
-          The project uses artificial neural networks to train computers to identify more than 6,000 of the most common bird species worldwide. It is one of the most advanced tools for acoustic monitoring of birds.
+          The project uses artificial neural networks to identify animals by their sounds. The current model, <strong>BirdNET+ V3.0</strong>, recognizes 11,709 species, most of them birds, but also insects, amphibians and mammals, plus 16 non-animal sounds such as sirens or chainsaws. This app uses the build of the BirdNET Live app, with the 10,048 species its location model covers. BirdNET is one of the most advanced tools for acoustic monitoring of birds.
         </p>
         <a href="https://birdnet.cornell.edu/" target="_blank" class="btn btn-outline-primary mt-2">
           <span data-i18n="about_btn_official">Visit Official BirdNET Website</span> <i class="bi bi-box-arrow-up-right ms-1"></i>
@@ -49,7 +49,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step1_title">Audio Capture</h5>
-              <p class="text-muted mb-0" data-i18n="about_step1_desc">Your browser's Web Audio API captures sound from your microphone and resamples it to 48,000 Hz.</p>
+              <p class="text-muted mb-0" data-i18n="about_step1_desc">Your browser's Web Audio API captures sound from your microphone and converts it to the 32,000 Hz that BirdNET+ V3.0 expects.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -58,7 +58,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step2_title">Spectrogram Generation</h5>
-              <p class="text-muted mb-0" data-i18n="about_step2_desc">The audio is sliced into 3-second chunks. These chunks are converted into <strong>Mel Spectrograms</strong>—visual representations of sound that show frequency intensity over time.</p>
+              <p class="text-muted mb-0" data-i18n="about_step2_desc">Once per second (adjustable), the last 3 seconds of audio are analyzed. The model first turns them into a <strong>spectrogram</strong>—a visual representation of sound that shows frequency intensity over time.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -67,7 +67,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step3_title">Neural Network Inference</h5>
-              <p class="text-muted mb-0" data-i18n="about_step3_desc">The spectrogram image is fed into a Convolutional Neural Network (CNN). This model has learned to "see" bird calls in these images, distinguishing them from noise and other animals.</p>
+              <p class="text-muted mb-0" data-i18n="about_step3_desc">The spectrogram is fed into the neural network of BirdNET+ V3.0. It has learned to recognize the calls and songs of birds and other animals, and to tell them apart from noise.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -76,7 +76,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step4_title">Post-Processing</h5>
-              <p class="text-muted mb-0" data-i18n="about_step4_desc">The model outputs probability scores for thousands of species. We apply a <strong>confidence threshold</strong> (e.g., 25%) and optionally a <strong>location filter</strong> to hide birds that are unlikely to be found in your area.</p>
+              <p class="text-muted mb-0" data-i18n="about_step4_desc">The model outputs a score for each of its 10,064 classes. The scores of the last few seconds are combined, and a species is shown once it reaches the <strong>confidence threshold</strong> (35% by default). An optional <strong>location filter</strong> (BirdNET+ Geomodel V3.0.5) asks more of species that are unlikely in your area at this time of year.</p>
             </div>
           </div>
         </div>
