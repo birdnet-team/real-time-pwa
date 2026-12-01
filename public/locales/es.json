@@ -41,7 +41,7 @@
   "sec_birdbox": "BirdBox",
   "sec_developer": "Desarrollo",
   "lbl_test_file": "Probar con un archivo de audio",
-  "btn_test_file_clear": "Usar micrófono",
+  "btn_test_file_clear": "Usar el micrófono en su lugar",
   "btn_test_sample": "Cargar paisaje sonoro de ejemplo",
   "msg_test_sample_failed": "No se pudo cargar el ejemplo.",
   "msg_test_file_hint": "Con un archivo elegido, Iniciar lo reproduce en lugar de escuchar el micrófono: en voz alta, a velocidad normal, hasta el final. Se queda en este dispositivo y se olvida al recargar la página.",

@@ -41,7 +41,7 @@
   "sec_birdbox": "BirdBox",
   "sec_developer": "Développeur",
   "lbl_test_file": "Tester avec un fichier audio",
-  "btn_test_file_clear": "Utiliser le micro",
+  "btn_test_file_clear": "Utiliser plutôt le micro",
   "btn_test_sample": "Charger le paysage sonore d'exemple",
   "msg_test_sample_failed": "L'exemple n'a pas pu être chargé.",
   "msg_test_file_hint": "Si un fichier est choisi, Démarrer le lit au lieu d'écouter le micro : à voix haute, à vitesse normale, jusqu'à la fin. Il reste sur cet appareil et est oublié au rechargement de la page.",

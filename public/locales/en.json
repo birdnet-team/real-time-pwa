@@ -41,7 +41,7 @@
   "sec_birdbox": "BirdBox",
   "sec_developer": "Developer",
   "lbl_test_file": "Test with an audio file",
-  "btn_test_file_clear": "Use microphone",
+  "btn_test_file_clear": "Use microphone instead",
   "btn_test_sample": "Load sample soundscape",
   "msg_test_sample_failed": "The sample could not be loaded.",
   "msg_test_file_hint": "With a file chosen, Start plays it instead of listening to the microphone: out loud, at normal speed, until it ends. It stays on this device and is forgotten when the page reloads.",

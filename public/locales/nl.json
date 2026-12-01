@@ -41,7 +41,7 @@
   "sec_birdbox": "BirdBox",
   "sec_developer": "Ontwikkelaar",
   "lbl_test_file": "Testen met een audiobestand",
-  "btn_test_file_clear": "Microfoon gebruiken",
+  "btn_test_file_clear": "Toch de microfoon gebruiken",
   "btn_test_sample": "Voorbeeldsoundscape laden",
   "msg_test_sample_failed": "Het voorbeeld kon niet worden geladen.",
   "msg_test_file_hint": "Met een gekozen bestand speelt Start het af in plaats van naar de microfoon te luisteren: hoorbaar, op normale snelheid, tot het einde. Het blijft op dit apparaat en wordt vergeten als de pagina opnieuw laadt.",
