@@ -1,5 +1,5 @@
 /**
- * BirdNET Live - Main Application Script
+ * Real Time PWA - Main Application Script
  * Handles audio capture, TensorFlow.js worker communication,
  * spectrogram visualization, and UI rendering.
  */

@@ -1,5 +1,5 @@
 /**
- * BirdNET Live - Web Worker
+ * Real Time PWA - Web Worker
  * Handles TensorFlow.js model loading, audio preprocessing (STFT/Mel),
  * inference, and post-processing (sensitivity, pooling, geolocation).
  * 
