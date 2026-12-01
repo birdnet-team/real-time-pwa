@@ -195,3 +195,6 @@ body.drawer-open .record-btn {
 .model-info dt { font-weight: normal; color: var(--bs-secondary-color); }
 .model-info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .model-info code { font-size: 0.85em; color: inherit; }
+
+/* About: a model's citation, set off like a reference */
+.about-citation { border-left: 3px solid var(--bs-border-color); padding-left: 0.75rem; overflow-wrap: anywhere; }

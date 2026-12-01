@@ -2,7 +2,7 @@
 
 # real-time-pwa
 
-> **Looking for BirdNET Live?** It is a separate project, the BirdNET app for mobile devices: [birdnet-team/birdnet-live-app](https://github.com/birdnet-team/birdnet-live-app). This repository is **Real Time PWA**, an experiment that runs BirdNET in the web browser.
+> **Looking for BirdNET Live?** It is a separate project, the BirdNET app for Android, iOS and Windows: [birdnet-team/birdnet-live-app](https://github.com/birdnet-team/birdnet-live-app). This repository is **Real Time PWA**, an experiment that runs BirdNET in the web browser.
 
 **Real Time PWA** is a Progressive Web App (PWA) that brings the power of the BirdNET acoustic identification algorithm directly to your web browser. It allows you to identify bird species from their sounds in real-time using your device's microphone (requires microphone permission).
 

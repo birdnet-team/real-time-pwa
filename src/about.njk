@@ -20,7 +20,7 @@ permalink: "/about/"
         
         <h2 class="h3 fw-bold mb-3" data-i18n="about_demo_title">What is this demo?</h2>
         <p data-i18n="about_demo_p1">
-          <strong>Real Time PWA</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. It runs <strong>BirdNET+ V3.0</strong>, with the same models as the BirdNET Live app for Android and iOS, inside Chrome, Safari, or Firefox using <strong>ONNX Runtime Web</strong>.
+          <strong>Real Time PWA</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. It runs <strong>BirdNET+ V3.0</strong>, with the same models as the BirdNET Live app for Android, iOS and Windows, inside Chrome, Safari, or Firefox using <strong>ONNX Runtime Web</strong>.
         </p>
         <p data-i18n="about_demo_p2">
           This means you can identify birds on your laptop, tablet, or phone without installing an app store application, and—crucially—<strong>without sending any audio data to a server</strong>.
@@ -83,6 +83,30 @@ permalink: "/about/"
 
         <hr class="my-5">
 
+        <!-- The models and how to cite them. Update the versions and citations with
+             the pinned models in scripts/fetch-models.mjs. -->
+        <h2 class="h3 fw-bold mb-3" data-i18n="about_models_title">Models and How to Cite Them</h2>
+        <p data-i18n="about_models_intro">This app runs three models. If you use it in your work, please cite them:</p>
+        <div class="d-flex flex-column gap-4">
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdNET+ V3.0 <span class="text-muted fw-normal">· v3.0.1</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_birdnet_desc">The audio model, which identifies the species: the build of the BirdNET Live app (Global 10K, FP16).</p>
+            <p class="about-citation small mb-0">Lasseck, M., Eibl, M., Klinck, H., &amp; Kahl, S. (2026). <em>BirdNET+ V3.0 model files</em> (Version 3.0.1) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.24362980" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.24362980</a></p>
+          </div>
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdNET+ Geomodel <span class="text-muted fw-normal">· v3.0.5</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_geo_desc">The location model, which tells how likely each species is at your location and time of year: the build of the BirdNET Live app (Global 10K, FP16). It is published in the same record as BirdNET+ V3.0:</p>
+            <p class="about-citation small mb-0">Lasseck, M., Eibl, M., Klinck, H., &amp; Kahl, S. (2026). <em>BirdNET+ V3.0 model files</em> (Version 3.0.1) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.24362980" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.24362980</a></p>
+          </div>
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdBox Just-Bird <span class="text-muted fw-normal">· v2.1.0</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_birdbox_desc">Optional: draws boxes around bird sounds in the spectrogram, which BirdNET then names.</p>
+            <p class="about-citation small mb-0">Schlosser, E., Kahl, S., &amp; Eibl, M. (2026). <em>BirdBox</em> (Version 2.1.0) [Computer software]. <a href="https://github.com/birdnet-team/BirdBox" target="_blank" rel="noopener">https://github.com/birdnet-team/BirdBox</a></p>
+          </div>
+        </div>
+
+        <hr class="my-5">
+
         <div class="row g-4">
           <div class="col-lg-6">
             <h2 class="section-title h5 fw-bold" data-i18n="about_contact_title">Contact</h2>
@@ -113,6 +137,19 @@ permalink: "/about/"
             </p>
             <a href="https://github.com/birdnet-team/real-time-pwa" target="_blank" class="btn btn-primary">
               <span data-i18n="about_btn_repo">View Repository</span> <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+          </div>
+        </div>
+        <div class="card bg-light border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-4" data-i18n="about_related_title">Related Projects</h2>
+            <p class="text-muted mb-2" data-i18n="about_related_live">BirdNET Live, the BirdNET app for Android, iOS and Windows, whose models and detection this app uses:</p>
+            <a href="https://github.com/birdnet-team/birdnet-live-app" target="_blank" rel="noopener" class="btn btn-outline-primary mb-4">
+              BirdNET Live <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+            <p class="text-muted mb-2" data-i18n="about_related_birdbox">BirdBox, which detects bird sounds as boxes in spectrograms:</p>
+            <a href="https://github.com/birdnet-team/BirdBox" target="_blank" rel="noopener" class="btn btn-outline-primary">
+              BirdBox <i class="bi bi-box-arrow-up-right ms-1"></i>
             </a>
           </div>
         </div>

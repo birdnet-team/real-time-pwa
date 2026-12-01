@@ -41,7 +41,8 @@ const UPSTREAM = join(OUT, 'upstream');
 const DIST = join(OUT, 'dist');
 const FORCE = process.argv.includes('--force');
 
-// Pinned upstream sources. Bump a commit (and the expected hashes) to update.
+// Pinned upstream sources. Bump a commit (and the expected hashes) to update, and the
+// versions and citations on the About page (src/about.njk) with them.
 // BirdNET Live: its main branch with the November 2026 models (BirdNET+ V3.0 BNL, taxonomy v0.5)
 const LIVE_APP = { repo: 'birdnet-team/birdnet-live-app', commit: 'c61c2ba5036d73f102cca9b54557184aee7dedab' };
 // BirdBox: its release v2.1.0. Its Just-Bird file is the same as at the BirdNET website's
