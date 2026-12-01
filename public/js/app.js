@@ -284,8 +284,8 @@ const detector = () => (detectorConnected ? window.BirdNETDetector : null);
 
 /**
  * Connects the detection module once it has loaded. The Live page loads BirdNET V3.0
- * (about 65 MB, once; then from the cache) and then the geomodel (about 7 MB), and can
- * record once both are ready; Explore loads only the geomodel.
+ * (about 65 MB, once; then from the cache), the geomodel (about 7 MB) and BirdBox
+ * (about 19 MB), and can record once all three are there; Explore loads only the geomodel.
  */
 function initDetector(isLive) {
   const connect = () => {
@@ -315,8 +315,8 @@ function initDetector(isLive) {
     }
     d.onStatus = (status) => {
       if (status.state === "loading") {
-        updateStatus(status.part === "geo" ? "status_loading_geo" : "status_loading_birdnet",
-          formatMB(status.loaded, status.total), formatMB(status.total, status.total));
+        const key = { birdnet: "status_loading_birdnet", geo: "status_loading_geo", birdbox: "status_loading_birdbox" }[status.part];
+        updateStatus(key, formatMB(status.loaded, status.total), formatMB(status.total, status.total));
       } else if (status.state === "ready") {
         detectorReady = true;
         if (!isListening) updateStatus("status_ready");

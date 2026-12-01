@@ -59,9 +59,11 @@ class Detector {
 
   /**
    * BirdNET V3.0, then the geomodel, with their labels: downloaded (or restored from
-   * the cache) and started. Status while downloading: { state: 'loading', part:
-   * 'birdnet' | 'geo', loaded, total } in bytes. The geomodel comes along even with the
-   * location filter off, so switching it on later also works offline.
+   * the cache) and started; then BirdBox's model, downloaded into the cache only (its
+   * worker starts when BirdBox is switched on). Status while downloading: { state:
+   * 'loading', part: 'birdnet' | 'geo' | 'birdbox', loaded, total } in bytes. The
+   * geomodel and BirdBox come along even while their switches are off, so switching
+   * them on later is instant and also works offline.
    */
   load() {
     if (!this.loading) {
@@ -76,6 +78,15 @@ class Detector {
         // The same download as loadGeo's (model-store shares it), with its progress
         await fetchAsset(m.geo.model, progress('geo', m.geo.model));
         await this.loadGeo();
+        // BirdBox's two files, one after the other, as one download
+        const parts = [m.birdbox.spectrogram, m.birdbox.model];
+        const total = { size: parts.reduce((sum, e) => sum + e.size, 0) };
+        let done = 0;
+        for (const entry of parts) {
+          const report = progress('birdbox', total);
+          await fetchAsset(entry, p => report({ ...p, loaded: done + p.loaded, total: total.size }));
+          done += entry.size;
+        }
         this._setStatus({ state: 'ready' });
       })();
       run.catch(err => {
