@@ -189,3 +189,9 @@ body.drawer-open .record-btn {
   pointer-events: none;
   transition: opacity 0.2s;
 }
+
+/* Settings, Models: one card per model, its facts as label and value */
+.model-info dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.75rem; margin: 0; }
+.model-info dt { font-weight: normal; color: var(--bs-secondary-color); }
+.model-info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.model-info code { font-size: 0.85em; color: inherit; }

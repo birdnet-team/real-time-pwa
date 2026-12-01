@@ -137,6 +137,11 @@ class Detector {
     this.geo = null;
   }
 
+  /** The models' manifest: names, versions, sources and sizes (the settings list them). */
+  manifest() {
+    return getManifest();
+  }
+
   /** Every species with its location score (null without a location), in the label language. */
   species() {
     if (!catalog.count) return [];

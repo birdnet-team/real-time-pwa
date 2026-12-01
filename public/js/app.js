@@ -116,6 +116,7 @@ async function loadTranslations(lang) {
     store.set("bn_ui_lang", lang);
     updateUIText();
     if (document.getElementById("recordButton")) updateModelLines(); // their loading texts have numbers in them
+    renderModelInfo();
     updateBirdBoxSettings();
 
     // Re-render dynamic lists to apply new translations
@@ -309,6 +310,7 @@ function initDetector(isLive) {
       }
     };
     d.setLabelLang(currentLabelLang).then(refreshSpeciesList, () => {});
+    d.manifest().then((m) => { modelManifest = m; renderModelInfo(); }, () => {});
     if (geolocation) updateLocation();
     if (!isLive) {
       d.loadGeo().catch(() => {});
@@ -393,6 +395,57 @@ function downloadsFailed() {
 function formatMB(bytes, total) {
   const digits = total < 10 * 1048576 ? 1 : 0;
   return new Intl.NumberFormat(currentUiLang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(bytes / 1048576);
+}
+
+/**
+ * Settings, Models: for each model its name, version, source (repository at the
+ * pinned commit, linked to the file), file, SHA-256 of that file and download size,
+ * from the models' manifest (scripts/fetch-models.mjs).
+ */
+let modelManifest = null;
+function renderModelInfo() {
+  const box = document.getElementById("modelInfo");
+  if (!box || !modelManifest) return;
+  const m = modelManifest;
+  const models = [
+    { icon: "bi-feather", info: m.v3, size: m.v3.model.size },
+    { icon: "bi-geo-alt", info: m.geo, size: m.geo.model.size },
+    { icon: "bi-bounding-box", info: m.birdbox, size: m.birdbox.model.size + m.birdbox.spectrogram.size },
+  ];
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  box.replaceChildren(...models.map(({ icon, info, size }) => {
+    const card = el("div", "mb-3 p-3 bg-light rounded-3 small");
+    const title = el("div", "fw-semibold mb-2");
+    const i = el("i", `bi ${icon} me-1`);
+    i.setAttribute("aria-hidden", "true");
+    title.append(i, info.name);
+    const list = el("dl");
+    const row = (key, value) => {
+      if (value == null) return;
+      const dd = el("dd");
+      dd.append(value);
+      list.append(el("dt", null, t(key)), dd);
+    };
+    const src = info.source;
+    row("lbl_model_version", info.version);
+    if (src) {
+      const link = el("a", null, `${src.repo.split("/").pop()} @ ${src.commit.slice(0, 7)}`);
+      link.href = src.url;
+      link.target = "_blank";
+      link.rel = "noopener";
+      row("lbl_model_source", link);
+      row("lbl_model_file", el("code", null, src.file));
+      row("lbl_model_sha256", el("code", null, src.sha256));
+    }
+    row("lbl_model_download", t("val_model_size", formatMB(size, size)));
+    card.append(title, list);
+    return card;
+  }));
 }
 
 /** One analysed window: the list, the status line, and the species BirdBox may name boxes after. */

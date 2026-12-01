@@ -23,7 +23,8 @@
  *                         audio to spectrogram frames, and frames to the boxes
  *                         of each 3 s window, which takes each window's noise
  *                         floor as an input (weights untouched)
- *   manifest.json         sizes and SHA-256 of everything the app loads
+ *   manifest.json         sizes and SHA-256 of everything the app loads, and each
+ *                         model's source (repository, commit, file), shown in the settings
  *
  * Usage: node scripts/fetch-models.mjs [--force]
  */
@@ -43,8 +44,9 @@ const FORCE = process.argv.includes('--force');
 // Pinned upstream sources. Bump a commit (and the expected hashes) to update.
 // BirdNET Live: its main branch with the November 2026 models (BirdNET+ V3.0 BNL, taxonomy v0.5)
 const LIVE_APP = { repo: 'birdnet-team/birdnet-live-app', commit: 'c61c2ba5036d73f102cca9b54557184aee7dedab' };
-// BirdBox: the same commit as the BirdNET website (dev)
-const BIRDBOX = { repo: 'birdnet-team/BirdBox', commit: '24632a5560f6fd93959c2de157e94471be8ea0e7' };
+// BirdBox: its release v2.1.0. Its Just-Bird file is the same as at the BirdNET website's
+// (dev) commit, 24632a5.
+const BIRDBOX = { repo: 'birdnet-team/BirdBox', commit: '1f3bd3125eb9074599db8442f94bbc807c81128b', version: '2.1.0' };
 
 const encodePath = path => path.split('/').map(encodeURIComponent).join('/');
 const raw = (src, path) => `https://raw.githubusercontent.com/${src.repo}/${src.commit}/${encodePath(path)}`;
@@ -60,6 +62,12 @@ const TAXONOMY = 'taxonomy.csv';   // BirdNET Live's taxonomy: the common names 
 const GEO_MODEL = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL.onnx';
 const GEO_LABELS = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL_Labels.txt';
 const BIRDBOX_MODEL = 'Just-Bird_fp16.onnx';
+
+// Where a model comes from, for the settings' model list: repository, commit and file
+const source = (src, dir, name, sha256) => ({
+  repo: src.repo, commit: src.commit, file: name, sha256,
+  url: `https://github.com/${src.repo}/blob/${src.commit}/${encodePath(`${dir}/${name}`)}`,
+});
 
 const FILES = {
   v3Model: { url: lfs(LIVE_APP, `assets/models/${V3_MODEL}`), name: V3_MODEL, sha256: 'fa5611f56f8f84c0f36d6a40aed1e21e3abcf67340779dca084f4cccab8d1231' },
@@ -495,10 +503,12 @@ async function main() {
     },
     v3: {
       name: 'BirdNET+ V3.0 Global 10K FP16 BNL',
-      version: '3.0',
+      // The file of Zenodo record 24362980, BirdNET+ V3.0 v3.0.1 (BirdNET+_V3.0_Global_10K_BNL.zip)
+      version: '3.0.1',
       sampleRate: 32000,
       species: labels.length,
       classes,
+      source: source(LIVE_APP, 'assets/models', V3_MODEL, FILES.v3Model.sha256),
       model: entry(`v3/${V3_MODEL}`),
       labels: entry('v3/labels.json'),
       names: Object.fromEntries(Object.entries(names).map(([lang, info]) => [lang, { ...entry(`v3/names/${lang}.json`), ...info }])),
@@ -509,6 +519,7 @@ async function main() {
       name: 'BirdNET+ Geomodel V3.0.5 Global 10K FP16 BNL',
       version: '3.0.5',
       species: geoIndex.length,
+      source: source(LIVE_APP, 'assets/models', GEO_MODEL, FILES.geoModel.sha256),
       model: entry(`geo/${GEO_MODEL}`),
       index: entry('geo/index.json'),
       input: 'input',
@@ -516,6 +527,8 @@ async function main() {
     },
     birdbox: {
       name: 'BirdBox Just-Bird (FP16)',
+      version: BIRDBOX.version,
+      source: source(BIRDBOX, 'docs/models', BIRDBOX_MODEL, FILES.birdboxModel.sha256),
       sampleRate: 32000,
       model: entry(`birdbox/${birdboxName}.detect.onnx`),
       spectrogram: entry(`birdbox/${birdboxName}.spectrogram.onnx`),
