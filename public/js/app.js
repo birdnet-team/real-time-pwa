@@ -488,11 +488,17 @@ function setupRecordButton() {
   });
 }
 
+// Each start counts up, and so does each stop. Starting waits for the microphone and the
+// audio graph: a start that a stop (and maybe another start) came after in the meantime
+// gives up there, and lets go of what it got after that stop, so only one graph runs.
+let listenRun = 0;
+
 async function startListening() {
   if (!detectorReady) {
     updateStatus("status_loading");
     return;
   }
+  const run = ++listenRun, stale = () => run !== listenRun;
   try {
     isListening = true;
     
@@ -508,12 +514,16 @@ async function startListening() {
     if (spinner) spinner.classList.remove("d-none");
     
     await requestWakeLock();
+    if (stale()) return;
 
     let source;
     if (testFile) {
       // The file instead of the microphone: through the same graph, in real time, out loud
-      audioContext = await newAudioContext();
+      const ctx = await newAudioContext();
+      if (stale()) { ctx.close(); return; }
+      audioContext = ctx;
       const buffer = await audioContext.decodeAudioData(testFile.data.slice(0));
+      if (stale()) return;   // the stop closed the context
       const node = fileSource = source = audioContext.createBufferSource();
       node.buffer = buffer;
       node.connect(audioContext.destination);
@@ -524,7 +534,7 @@ async function startListening() {
       };
     } else {
       updateStatus("status_requesting_mic");
-      currentStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
           sampleRate: SAMPLE_RATE,
@@ -533,16 +543,19 @@ async function startListening() {
           autoGainControl: false
         }
       });
-      audioContext = await newAudioContext();
+      if (stale()) { stream.getTracks().forEach(t => t.stop()); return; }
+      currentStream = stream;
+      const ctx = await newAudioContext();
+      if (stale()) { ctx.close(); return; }   // the stop ended the stream
+      audioContext = ctx;
       source = audioContext.createMediaStreamSource(currentStream);
     }
 
-    await setupAudioGraph(source);
-    if (!isListening) return;   // stopped meanwhile
+    if (!(await setupAudioGraph(source, stale))) return;
     fileSource?.start();
     updateStatus("status_listening");
   } catch (e) {
-    if (!isListening) return;   // stopped while starting: nothing failed
+    if (stale()) return;   // stopped while starting: nothing failed
     console.error(e);
     const failed = testFile ? "status_file_failed" : "status_mic_failed";
     stopListening(); // Cleanup UI state
@@ -558,6 +571,7 @@ async function newAudioContext() {
 }
 
 function stopListening() {
+  listenRun++;   // a start still on its way gives up
   isListening = false;
   releaseWakeLock();
   
@@ -609,8 +623,12 @@ function stopListening() {
   }
 }
 
-/** The audio from `source` (microphone or test file) to the spectrogram, BirdNET and BirdBox. */
-async function setupAudioGraph(source) {
+/**
+ * The audio from `source` (microphone or test file) to the spectrogram, BirdNET and
+ * BirdBox. False if listening cannot go on: the start became stale (`stale()`) while
+ * the worklet loaded, or the browser has no AudioWorklet (its message stays).
+ */
+async function setupAudioGraph(source, stale) {
   // Create Gain Node (Hardware-like gain)
   gainNode = audioContext.createGain();
   gainNode.gain.value = inputGain;
@@ -633,13 +651,14 @@ async function setupAudioGraph(source) {
 
   if (!audioContext.audioWorklet) {
     updateStatus("status_browser_old");
-    return;
+    return false;   // its message stays
   }
 
   // Use AudioWorklet for raw audio access (Replaces ScriptProcessor)
   try {
     const prefix = (window.PATH_PREFIX || "/");
     await audioContext.audioWorklet.addModule(prefix + "js/audio-processor.js");
+    if (stale()) return false;   // the stop closed this graph; a newer start may have built its own
 
     workletNode = new AudioWorkletNode(audioContext, "audio-processor");
 
@@ -660,11 +679,12 @@ async function setupAudioGraph(source) {
     if (birdboxEnabled) birdBox()?.start(audioContext.sampleRate);
 
   } catch (err) {
+    if (stale()) return false;
     console.error("Failed to load AudioWorklet", err);
     updateStatus("status_audio_failed");
-    return;
+    return true;
   }
-
+  return true;
 }
 
 /* ==========================================================================
@@ -1612,12 +1632,17 @@ let wakeLockRequested = false;
 async function requestWakeLock() {
   if (!('wakeLock' in navigator)) return;
   try {
-    wakeLock = await navigator.wakeLock.request('screen');
+    const lock = await navigator.wakeLock.request('screen');
+    // One lock at a time: a start that was overtaken may get its lock after a newer one
+    if (wakeLock && wakeLock !== lock) wakeLock.release().catch(() => {});
+    wakeLock = lock;
     wakeLockRequested = true;
-    wakeLock.addEventListener('release', () => {
+    lock.addEventListener('release', () => {
+      if (wakeLock !== lock) return;
       wakeLock = null;
       wakeLockRequested = false;
     });
+    if (!isListening) releaseWakeLock();   // stopped while it was requested
   } catch (e) {
     console.warn("Wake Lock request failed:", e);
   }
