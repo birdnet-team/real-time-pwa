@@ -189,3 +189,6 @@ body.drawer-open .record-btn {
   pointer-events: none;
   transition: opacity 0.2s;
 }
+
+/* BirdNET's logo as the icon of its status line, at the size of the icons beside it */
+.feature-status-logo { width: 1em; height: 1em; vertical-align: -0.125em; }

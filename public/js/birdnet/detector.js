@@ -19,7 +19,7 @@
  *
  * The page (app.js, a classic script) uses it through window.BirdNETDetector.
  */
-import { fetchAsset, fetchJson, getManifest } from '../birdbox/model-store.js';
+import { fetchAsset, fetchJson, getManifest, isCached } from '../birdbox/model-store.js';
 import { OrtPool } from '../birdbox/ort-pool.js';
 import { StreamConverter } from '../birdbox/resample.js';
 import { v3, SR } from '../birdbox/v3-service.js';
@@ -74,7 +74,8 @@ class Detector {
       // start the geomodel's download alongside BirdNET's
       const birdnet = this.birdnetStep = (async () => {
         const m = await getManifest();
-        this._setStatus({ state: 'loading', part: 'birdnet', loaded: 0, total: m.v3.model.size });
+        // From the cache, BirdNET only starts: no "0 of 65 MB" then
+        if (!(await isCached(m.v3.model))) this._setStatus({ state: 'loading', part: 'birdnet', loaded: 0, total: m.v3.model.size });
         await catalog.load();
         await v3.ensure(progress('birdnet', m.v3.model.size));
       })();

@@ -16,12 +16,13 @@ permalink: "/"
     <div>
       <div class="d-flex align-items-center gap-2">
         <div id="listeningIndicator" class="spinner-grow text-danger spinner-grow-sm d-none" role="status"></div>
-        <span class="small text-muted" id="statusText" data-i18n="status_loading">Loading BirdNET…</span>
+        <span class="small text-muted" id="statusText" data-i18n="status_loading">Loading models…</span>
       </div>
-      <!-- Always visible: which optional features are on -->
+      <!-- Always visible: each model, while it downloads, then what it does -->
       <div class="feature-status small text-muted mt-1" aria-live="polite">
-        <div><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><span id="geoMainStatus" data-i18n="main_geo_waiting">Geo filter: waiting for location</span></div>
-        <div><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span id="birdboxMainStatus" data-i18n="main_birdbox_off">BirdBox not active</span></div>
+        <div><img src="{{ '/img/birdnet-logo-circle.png' | url }}" class="feature-status-logo me-1" alt="" aria-hidden="true"><span id="birdnetMainStatus" data-i18n="main_birdnet_loading">BirdNET: loading…</span></div>
+        <div><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><span id="geoMainStatus" data-i18n="main_geo_queued">Geo filter: download queued</span></div>
+        <div><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span id="birdboxMainStatus" data-i18n="main_birdbox_queued">BirdBox: download queued</span></div>
       </div>
     </div>
     <button

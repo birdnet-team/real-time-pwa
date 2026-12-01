@@ -115,7 +115,7 @@ async function loadTranslations(lang) {
     currentUiLang = lang;
     store.set("bn_ui_lang", lang);
     updateUIText();
-    updateBirdBoxDisplay(birdboxStatus); // its loading text has a number in it
+    if (document.getElementById("recordButton")) updateModelLines(); // their loading texts have numbers in them
     updateBirdBoxSettings();
 
     // Re-render dynamic lists to apply new translations
@@ -222,6 +222,7 @@ const geoStatusEl       = () => document.getElementById("geoStatusText");
 const geoCoordsEl       = () => document.getElementById("geoCoordsText");
 const geoMainEl         = () => document.getElementById("geoMainStatus");
 const birdboxMainEl     = () => document.getElementById("birdboxMainStatus");
+const birdnetMainEl     = () => document.getElementById("birdnetMainStatus");
 const birdboxStatusEl   = () => document.getElementById("birdboxStatusText");
 const settingsToggleEl  = () => document.getElementById("settingsToggle");
 const settingsDrawerEl  = () => document.getElementById("settingsDrawer");
@@ -315,16 +316,22 @@ function initDetector(isLive) {
     }
     d.onStatus = (status) => {
       if (status.state === "loading") {
-        const key = { birdnet: "status_loading_birdnet", geo: "status_loading_geo", birdbox: "status_loading_birdbox" }[status.part];
-        updateStatus(key, formatMB(status.loaded, status.total), formatMB(status.total, status.total));
-        // BirdBox switched on: its line follows its download, which is part of this one
-        if (status.part === "birdbox" && birdboxEnabled) updateBirdBoxDisplay({ state: "loading", pct: Math.floor(100 * status.loaded / status.total) });
+        // The models before this one are done, the ones after it still queued
+        const at = MODEL_ORDER.indexOf(status.part);
+        MODEL_ORDER.forEach((part, i) => {
+          if (i < at) modelDownloads[part] = "done";
+          else if (i === at) modelDownloads[part] = { loaded: status.loaded, total: status.total };
+        });
       } else if (status.state === "ready") {
+        MODEL_ORDER.forEach(part => { modelDownloads[part] = "done"; });
         detectorReady = true;
         if (!isListening) updateStatus("status_ready");
         const btn = recordButtonEl();
         if (btn) btn.disabled = false;
-      } else if (status.state === "error") updateStatus("status_worker_error");
+      } else if (status.state === "error") {
+        downloadsFailed();
+      }
+      updateModelLines();
     };
     updateStatus("status_loading");
     d.load().catch(() => {});
@@ -334,9 +341,52 @@ function initDetector(isLive) {
     window.addEventListener("birdnetdetector-ready", connect, { once: true });
     // The module did not load (offline before it was ever cached, or an old browser)
     window.addEventListener("load", () => {
-      if (!detectorConnected) updateStatus("status_worker_error");
+      if (!detectorConnected) downloadsFailed();
     }, { once: true });
   }
+}
+
+/**
+ * Each model's download on the Live page, in the order detector.load() fetches them:
+ * "queued", { loaded, total } in bytes while it downloads, then "done" (or "error").
+ * BirdNET, the first, starts as "loading" (downloaded, or started from the cache).
+ * Until a model is done, its line under the status shows its download.
+ */
+const MODEL_ORDER = ["birdnet", "geo", "birdbox"];
+const modelDownloads = { birdnet: "loading", geo: "queued", birdbox: "queued" };
+
+/** A model line's text while its model downloads; null once it is done. */
+function downloadText(part) {
+  const state = modelDownloads[part];
+  if (state === "queued" || state === "loading") return t(`main_${part}_${state}`);
+  if (state && typeof state === "object") return t(`main_${part}_download`, formatMB(state.loaded, state.total), formatMB(state.total, state.total));
+  return null;
+}
+
+/** A status line: a fixed text (translated again on a language change), or one with numbers. */
+function setStatusLine(el, key, text) {
+  if (!el || text === "") return;   // the translations are not loaded yet: keep the text there is
+  if (text != null) {
+    el.textContent = text;
+    el.removeAttribute("data-i18n");
+  } else {
+    el.textContent = t(key) || el.textContent;
+    el.setAttribute("data-i18n", key);
+  }
+}
+
+function updateModelLines() {
+  setStatusLine(birdnetMainEl(), modelDownloads.birdnet === "error" ? "main_birdnet_error" : "main_birdnet_ready", downloadText("birdnet"));
+  renderGeoMain();
+  updateBirdBoxDisplay(birdboxStatus);
+}
+
+/** BirdNET could not load: its line says so; the others show their own state (BirdBox loads itself). */
+function downloadsFailed() {
+  modelDownloads.birdnet = "error";
+  modelDownloads.geo = modelDownloads.birdbox = "done";
+  updateStatus("status_worker_error");
+  updateModelLines();
 }
 
 /** Megabytes for the loading line: whole ones, or one decimal for a file under 10 MB, in the app's language. */
@@ -1184,6 +1234,9 @@ const GEO_MAIN_KEYS = {
 // Whether the geomodel's scores for the current location are in use (updateLocation)
 let geoApplied = false;
 
+// The last geolocation state (updateGeoDisplay), for the main page's line
+let geoKey = "status_geo_waiting";
+
 function updateGeoDisplay(key, coords) {
   const status = geoStatusEl();
   const coordsEl = geoCoordsEl();
@@ -1191,18 +1244,20 @@ function updateGeoDisplay(key, coords) {
     status.textContent = t(key);
     status.setAttribute("data-i18n", key);
   }
-  const main = geoMainEl();
-  // With a location, the filter is only active once the geomodel has scored it
-  const mainKey = key === "status_geo_acquired" && !geoApplied ? "main_geo_loading" : GEO_MAIN_KEYS[key];
-  if (main && mainKey) {
-    main.textContent = t(mainKey);
-    main.setAttribute("data-i18n", mainKey);
-  }
+  geoKey = key;
+  renderGeoMain();
   if (coordsEl) {
     coordsEl.textContent = coords
       ? `${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)} (±${Math.round(coords.accuracy)}m)`
       : "—";
   }
+}
+
+/** The main page's geo line: the geomodel's download, then the filter's state. */
+function renderGeoMain() {
+  // With a location, the filter is only active once the geomodel has scored it
+  const key = geoKey === "status_geo_acquired" && !geoApplied ? "main_geo_waiting" : GEO_MAIN_KEYS[geoKey];
+  if (key) setStatusLine(geoMainEl(), key, downloadText("geo"));
 }
 
 function getGeolocation() {
@@ -1378,8 +1433,13 @@ function updateBirdBoxDisplay(status) {
   let key, text;
   switch (birdboxStatus.state) {
     case "loading":
-      key = "main_birdbox_loading";
-      text = t(key, birdboxStatus.pct ?? 0);
+      // A percentage only when BirdBox downloads by itself; starting from the cache, none
+      if (birdboxStatus.pct > 0) {
+        key = "main_birdbox_loading";
+        text = t(key, birdboxStatus.pct);
+      } else {
+        key = "main_birdbox_starting";
+      }
       break;
     case "ready":
     case "active":
@@ -1392,16 +1452,9 @@ function updateBirdBoxDisplay(status) {
     default:
       key = "main_birdbox_off";
   }
-  for (const el of [birdboxMainEl(), birdboxStatusEl()]) {
-    if (!el) continue;
-    if (text !== undefined) {
-      el.textContent = text;
-      el.removeAttribute("data-i18n");
-    } else {
-      el.textContent = t(key) || el.textContent;
-      el.setAttribute("data-i18n", key);
-    }
-  }
+  // While the Live page downloads BirdBox's model with the others, the line shows that
+  const download = downloadText("birdbox");
+  for (const el of [birdboxMainEl(), birdboxStatusEl()]) setStatusLine(el, key, download ?? text);
 }
 
 /* ==========================================================================
