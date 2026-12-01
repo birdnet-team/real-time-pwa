@@ -51,3 +51,20 @@ jobs:
       - run: npm run build
       - name: Check build output
         run: test -f _site/index.html && test -f _site/sw.js
+      - name: Check translations, offline files and APP_VERSION
+        # scripts/check-site.mjs: what the pages use is translated in every language,
+        # everything the app loads is on the service worker's precache list, and a
+        # change to the app raises APP_VERSION
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-site.mjs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test in Chromium
+        # tests/e2e/smoke.test.mjs: the built site with a recorded chaffinch as the
+        # microphone: detection, BirdBox, Explore, and all of it again offline
+        run: npm run test:e2e
