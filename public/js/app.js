@@ -173,7 +173,7 @@ function updateUIText() {
   document.querySelectorAll("[data-i18n]").forEach(el => {
     const key = el.getAttribute("data-i18n");
     if (translations[key]) {
-      el.innerHTML = translations[key];
+      el.textContent = translations[key];
     }
   });
   
