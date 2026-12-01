@@ -2,7 +2,7 @@
  * BirdBox worker: the model's two streaming graphs in single-threaded ONNX
  * Runtime Web (WASM) sessions (birdbox-stream.js), for the microphone.
  * Ported from the BirdNET website (birdnet-team/birdnet-website, dev branch):
- * public/js/demo/birdbox-worker.js, live part only (BirdNET Live has no files).
+ * public/js/demo/birdbox-worker.js, live part only (Real Time PWA has no files).
  *
  * Messages in:
  *   { type: 'init', ortModule, wasmPaths, spectrogram: ArrayBuffer, detect: ArrayBuffer, config }

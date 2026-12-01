@@ -1,5 +1,5 @@
 /**
- * BirdNET Live - Service Worker
+ * Real Time PWA - Service Worker
  * Handles offline caching of app assets, model files, and species images.
  * Implements different caching strategies based on resource type.
  */
@@ -8,7 +8,7 @@
    1. CONFIGURATION & VERSIONING
    ========================================================================== */
 
-const APP_VERSION = "v0.4.0";   // Increment on app code changes
+const APP_VERSION = "v0.4.1";   // Increment on app code changes
 const ORT_VERSION = "1.30.0";    // onnxruntime-web, which runs the models (package.json)
 
 const APP_CACHE_NAME = `birdnet-app-${APP_VERSION}`;
@@ -16,12 +16,12 @@ const IMAGE_CACHE_NAME = "birdnet-images-v2";
 // ONNX Runtime Web: fetched on first use, then kept
 const ORT_CACHE_NAME = `birdnet-ort-${ORT_VERSION}`;
 // BirdNET V3.0, its geomodel and BirdBox: js/birdbox/model-store.js fetches, checks and keeps them itself
-const BIRDBOX_MODEL_CACHE_NAME = "birdnet-live-birdbox-models-v1";
+const BIRDBOX_MODEL_CACHE_NAME = "real-time-pwa-birdbox-models-v1";
 // Name prefixes of every cache this app has created, current and earlier versions
 // ("birdnet-model-" held BirdNET V2.4 until v0.3.0: activate deletes it).
 // Other apps on the same origin (birdnet-team.github.io) share the cache storage,
 // so cleanup and purge must only ever touch these.
-const OWN_CACHE_PREFIXES = ["birdnet-app-", "birdnet-model-", "birdnet-images-", "birdnet-rt-", "birdnet-ort-", "birdnet-live-birdbox-models-"];
+const OWN_CACHE_PREFIXES = ["birdnet-app-", "birdnet-model-", "birdnet-images-", "birdnet-rt-", "birdnet-ort-", "real-time-pwa-birdbox-models-"];
 
 const ENABLE_CACHING = true;
 const FORCE_CLEAR_ON_ACTIVATE = false;

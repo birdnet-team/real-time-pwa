@@ -382,7 +382,7 @@ export class StreamGraph {
    * rows of the next windows once they are ready (readyWindows of the samples pushed),
    * with the file end (column 8) NO_END. Only new audio is turned into frames.
    *
-   * Changed for BirdNET Live, which listens for as long as the person wants: the audio
+   * Changed for Real Time PWA, which listens for as long as the person wants: the audio
    * is kept only until it has become spectrogram frames (the frames keep the floor
    * window, 60 s), so memory stays the same however long it runs. The rows are those
    * of the website's live() bit for bit: only samples no later frame reads are dropped.

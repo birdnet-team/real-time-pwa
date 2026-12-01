@@ -1,5 +1,5 @@
 /**
- * BirdBox live detection for BirdNET Live: boxes around bird sounds on the live
+ * BirdBox live detection for Real Time PWA: boxes around bird sounds on the live
  * spectrogram, each named by BirdNET V3.0.
  *
  * This follows the BirdBox tab of the BirdNET website (birdnet-team/birdnet-website,

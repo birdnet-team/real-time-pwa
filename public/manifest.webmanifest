@@ -1,6 +1,6 @@
 {
-  "name": "BirdNET Live",
-  "short_name": "BirdNET Live",
+  "name": "Real Time PWA",
+  "short_name": "Real Time PWA",
   "start_url": "/real-time-pwa/",
   "display": "standalone",
   "background_color": "#0b1728",

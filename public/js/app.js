@@ -1,5 +1,5 @@
 /**
- * BirdNET Live - Main Application Script
+ * Real Time PWA - Main Application Script
  * Handles audio capture, the BirdNET V3.0 detection (js/birdnet/, an ES module
  * the page loads, reached through window.BirdNETDetector), spectrogram
  * visualization, and UI rendering.
