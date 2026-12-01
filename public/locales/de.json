@@ -134,6 +134,8 @@
   "about_btn_repo": "Repository ansehen",
   "about_related_title": "Verwandte Projekte",
   "about_related_live": "BirdNET Live, die BirdNET-App für Android, iOS und Windows, deren Modelle und Erkennung diese App nutzt:",
+  "about_related_analyzer": "BirdNET-Analyzer, das zentrale BirdNET-Werkzeug zur Analyse von Aufnahmen unter Linux, Windows und macOS:",
+  "about_related_geomodel": "BirdNET+ Geomodel, das vorhersagt, welche Arten an einem Ort und zu einer Jahreszeit wahrscheinlich sind, um Erkennungen zu filtern:",
   "about_related_birdbox": "BirdBox, das Vogelstimmen als Kästen in Spektrogrammen erkennt:",
   "share_title": "Real Time PWA teilen",
   "share_desc": "Scanne diesen Code, um die App auf einem anderen Gerät zu öffnen.",
