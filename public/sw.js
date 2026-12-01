@@ -1,5 +1,5 @@
 /**
- * BirdNET Live - Service Worker
+ * Real Time PWA - Service Worker
  * Handles offline caching of app assets, model files, and species images.
  * Implements different caching strategies based on resource type.
  */
@@ -8,7 +8,7 @@
    1. CONFIGURATION & VERSIONING
    ========================================================================== */
 
-const APP_VERSION = "v0.2.3";   // Increment on app code changes
+const APP_VERSION = "v0.2.4";   // Increment on app code changes
 const MODEL_VERSION = "v2.4";    // Increment only when model files change
 
 const APP_CACHE_NAME = `birdnet-app-${APP_VERSION}`;
