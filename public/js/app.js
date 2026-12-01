@@ -54,6 +54,10 @@ let detectorConnected = false;
 let audioContext;
 let workletNode;
 let gainNode;
+// Developer option: a file that Start plays instead of the microphone ({ name, data }),
+// kept for this page only, and the node playing it
+let testFile = null;
+let fileSource = null;
 let highPassFilterNode;
 let currentStream;
 
@@ -116,6 +120,7 @@ async function loadTranslations(lang) {
     store.set("bn_ui_lang", lang);
     updateUIText();
     if (document.getElementById("recordButton")) updateModelLines(); // their loading texts have numbers in them
+    updateTestFileDisplay();
     renderModelInfo();
     updateBirdBoxSettings();
 
@@ -256,6 +261,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setupRecordButton();
     initSpectrogramCanvas(); // Initialize canvas size immediately to prevent layout shift
     initBirdBox();
+    initTestFile();
   }
 
   // Handle Geolocation Initialization
@@ -501,26 +507,54 @@ async function startListening() {
     const spinner = document.getElementById("listeningIndicator");
     if (spinner) spinner.classList.remove("d-none");
     
-    updateStatus("status_requesting_mic");
     await requestWakeLock();
 
-    currentStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        sampleRate: SAMPLE_RATE,
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false
-      }
-    });
+    let source;
+    if (testFile) {
+      // The file instead of the microphone: through the same graph, in real time, out loud
+      audioContext = await newAudioContext();
+      const buffer = await audioContext.decodeAudioData(testFile.data.slice(0));
+      const node = fileSource = source = audioContext.createBufferSource();
+      node.buffer = buffer;
+      node.connect(audioContext.destination);
+      node.onended = () => {
+        if (fileSource !== node || !isListening) return;
+        stopListening();
+        updateStatus("status_file_ended");
+      };
+    } else {
+      updateStatus("status_requesting_mic");
+      currentStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: SAMPLE_RATE,
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
+      });
+      audioContext = await newAudioContext();
+      source = audioContext.createMediaStreamSource(currentStream);
+    }
 
-    await setupAudioGraphFromStream(currentStream);
+    await setupAudioGraph(source);
+    if (!isListening) return;   // stopped meanwhile
+    fileSource?.start();
     updateStatus("status_listening");
   } catch (e) {
+    if (!isListening) return;   // stopped while starting: nothing failed
     console.error(e);
-    updateStatus("status_mic_failed");
+    const failed = testFile ? "status_file_failed" : "status_mic_failed";
     stopListening(); // Cleanup UI state
+    updateStatus(failed);
   }
+}
+
+async function newAudioContext() {
+  const ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
+  // Resume if suspended (browser requirements)
+  if (ctx.state === "suspended") await ctx.resume();
+  return ctx;
 }
 
 function stopListening() {
@@ -544,6 +578,13 @@ function stopListening() {
   birdBox()?.stop();
 
   // Cleanup Audio
+  if (fileSource) {
+    const node = fileSource;
+    fileSource = null;
+    node.onended = null;
+    try { node.stop(); } catch { /* not started */ }
+    node.disconnect();
+  }
   if (currentStream) {
     currentStream.getTracks().forEach(t => t.stop());
     currentStream = null;
@@ -568,18 +609,14 @@ function stopListening() {
   }
 }
 
-async function setupAudioGraphFromStream(stream) {
-  audioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
-
-  // Resume if suspended (browser requirements)
-  if (audioContext.state === "suspended") {
-    await audioContext.resume();
-  }
-  const source = audioContext.createMediaStreamSource(stream);
-  
+/** The audio from `source` (microphone or test file) to the spectrogram, BirdNET and BirdBox. */
+async function setupAudioGraph(source) {
   // Create Gain Node (Hardware-like gain)
   gainNode = audioContext.createGain();
   gainNode.gain.value = inputGain;
+  // Mono from here on: a stereo test file is mixed down (the microphone is mono already)
+  gainNode.channelCount = 1;
+  gainNode.channelCountMode = "explicit";
   
   // Create High-Pass Filter (Rumble Filter)
   highPassFilterNode = audioContext.createBiquadFilter();
@@ -587,7 +624,7 @@ async function setupAudioGraphFromStream(stream) {
   highPassFilterNode.frequency.value = rumbleFilterFreq;
   highPassFilterNode.Q.value = 0.707; // Butterworth
 
-  // Connect Mic -> Gain -> HighPass
+  // Connect Source -> Gain -> HighPass
   source.connect(gainNode);
   gainNode.connect(highPassFilterNode);
 
@@ -1387,6 +1424,39 @@ let birdboxConnected = false;
 let birdboxStatus = { state: "off" };
 
 const birdBox = () => (birdboxConnected ? window.BirdBoxLive : null);
+
+/**
+ * Developer option: test with an audio file. Start then plays it instead of the
+ * microphone. The file stays in memory for this page, and a line on the main page
+ * says it is in use.
+ */
+function initTestFile() {
+  const input = document.getElementById("testFileInput");
+  if (!input) return;
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    if (isListening) stopListening();   // the next Start uses the new choice
+    testFile = file ? { name: file.name, data: await file.arrayBuffer() } : null;
+    updateTestFileDisplay();
+  });
+  document.getElementById("testFileClear")?.addEventListener("click", () => {
+    if (isListening) stopListening();
+    testFile = null;
+    input.value = "";
+    updateTestFileDisplay();
+  });
+  updateTestFileDisplay();
+}
+
+function updateTestFileDisplay() {
+  const name = testFile?.name || "";
+  document.getElementById("testFileActive")?.classList.toggle("d-none", !testFile);
+  const nameEl = document.getElementById("testFileName");
+  if (nameEl) nameEl.textContent = name;
+  document.getElementById("testFileMain")?.classList.toggle("d-none", !testFile);
+  const main = document.getElementById("testFileMainText");
+  if (main) main.textContent = testFile ? t("main_test_file", name) : "";
+}
 
 function initBirdBox() {
   const toggle = document.getElementById("birdboxToggle");

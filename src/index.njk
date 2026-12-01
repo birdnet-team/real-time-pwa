@@ -23,6 +23,7 @@ permalink: "/"
         <div><i class="bi bi-feather me-1" aria-hidden="true"></i><span id="birdnetMainStatus" data-i18n="main_birdnet_loading">BirdNET: loading…</span></div>
         <div><i class="bi bi-geo-alt me-1" aria-hidden="true"></i><span id="geoMainStatus" data-i18n="main_geo_queued">Geo filter: download queued</span></div>
         <div><i class="bi bi-bounding-box me-1" aria-hidden="true"></i><span id="birdboxMainStatus" data-i18n="main_birdbox_queued">BirdBox: download queued</span></div>
+        <div id="testFileMain" class="d-none"><i class="bi bi-file-earmark-music me-1" aria-hidden="true"></i><span id="testFileMainText"></span></div>
       </div>
     </div>
     <button
@@ -269,6 +270,20 @@ permalink: "/"
         <div class="form-text small" data-i18n="msg_birdbox_gap_hint">Calls in the same frequency band closer than this are joined into one phrase box. 0 keeps single calls.</div>
       </div>
     </fieldset>
+
+    <hr class="my-4 opacity-25">
+
+    <!-- Section: Developer -->
+    <h6 class="text-uppercase text-muted fw-bold mb-3" data-i18n="sec_developer">Developer</h6>
+    <div class="mb-3 p-3 bg-light rounded-3">
+      <label for="testFileInput" class="form-label" data-i18n="lbl_test_file">Test with an audio file</label>
+      <input class="form-control form-control-sm" type="file" id="testFileInput" accept="audio/*">
+      <div class="d-flex align-items-center justify-content-between gap-2 mt-2 d-none" id="testFileActive">
+        <span class="small text-truncate"><i class="bi bi-file-earmark-music me-1" aria-hidden="true"></i><span id="testFileName"></span></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" id="testFileClear" data-i18n="btn_test_file_clear">Use microphone</button>
+      </div>
+      <div class="form-text small" data-i18n="msg_test_file_hint">With a file chosen, Start plays it instead of listening to the microphone: out loud, at normal speed, until it ends. It stays on this device and is forgotten when the page reloads.</div>
+    </div>
 
     <hr class="my-4 opacity-25">
 
