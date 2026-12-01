@@ -50,6 +50,7 @@ const CORE_URLS = [
   "vendor/d3/d3.min.js",
   "vendor/bootstrap/bootstrap.bundle.min.js",
   "js/app.js",
+  "js/audio-processor.js",
   "js/birdnet/detector.js",
   "js/birdnet/post-process.js",
   "js/birdbox/birdbox-fusion.js",

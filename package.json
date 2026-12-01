@@ -7,6 +7,7 @@
     "prebuild": "npm run fetch-models",
     "build": "eleventy",
     "preserve": "npm run fetch-models",
+    "test:e2e": "node --test tests/e2e/*.test.mjs",
     "serve": "eleventy --serve --port=8080",
     "prewatch": "npm run fetch-models",
     "watch": "eleventy --watch",
@@ -14,7 +15,8 @@
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.1.0"
+    "@11ty/eleventy": "^3.1.0",
+    "playwright": "1.48.2"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",

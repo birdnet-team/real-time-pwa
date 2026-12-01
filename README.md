@@ -63,6 +63,13 @@ The models are too large for this repository. `npm run build` and `npm run serve
 
 The app downloads the models once, checks them, and keeps them in the browser (`js/birdbox/model-store.js`), so it also works offline. BirdBox's model is only downloaded once BirdBox is switched on.
 
+## Checks
+
+Pull requests to `main` need the CI workflow (`.github/workflows/ci.yaml`) to pass. Besides the build, it runs:
+
+- `node scripts/check-site.mjs` (after `npm run build`): every language file has the same keys, and every key the pages use exists; every script, stylesheet and language file of the build is on the service worker's precache list, so the app works offline; and a change to the app's files raises `APP_VERSION` in `public/sw.js`.
+- `npm run test:e2e` (after `npm run build`; once `npx playwright install chromium`): a smoke test in headless Chromium. A recorded chaffinch plays as the microphone; the test checks that the Live page detects it, that Explore lists the species of the location, and that both work offline after one visit. Any page or console error fails it. The recording, [Fringilla coelebs.ogg](https://commons.wikimedia.org/wiki/File:Fringilla_coelebs.ogg) by Oona Räisänen, is in the public domain; it is downloaded once and checked by SHA-256.
+
 ## License
 
 - **Source Code**: The source code for this project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
