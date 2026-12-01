@@ -1439,6 +1439,27 @@ function initTestFile() {
     testFile = file ? { name: file.name, data: await file.arrayBuffer() } : null;
     updateTestFileDisplay();
   });
+  // The sample soundscape, from the models folder (and the model cache after the first time)
+  const sampleBtn = document.getElementById("testSampleBtn");
+  const sampleError = document.getElementById("testSampleError");
+  sampleBtn?.addEventListener("click", async () => {
+    const d = detector();
+    if (!d) return;
+    sampleBtn.disabled = true;
+    sampleError?.classList.add("d-none");
+    try {
+      const sample = await d.sample();
+      if (isListening) stopListening();
+      testFile = sample;
+      input.value = "";
+      updateTestFileDisplay();
+    } catch (err) {
+      console.warn("Sample soundscape:", err);
+      sampleError?.classList.remove("d-none");
+    } finally {
+      sampleBtn.disabled = false;
+    }
+  });
   document.getElementById("testFileClear")?.addEventListener("click", () => {
     if (isListening) stopListening();
     testFile = null;

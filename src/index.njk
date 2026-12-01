@@ -278,11 +278,14 @@ permalink: "/"
     <div class="mb-3 p-3 bg-light rounded-3">
       <label for="testFileInput" class="form-label" data-i18n="lbl_test_file">Test with an audio file</label>
       <input class="form-control form-control-sm" type="file" id="testFileInput" accept="audio/*">
+      <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="testSampleBtn"><i class="bi bi-music-note-beamed me-1" aria-hidden="true"></i><span data-i18n="btn_test_sample">Load sample soundscape</span></button>
+      <div class="small text-danger mt-1 d-none" id="testSampleError" data-i18n="msg_test_sample_failed">The sample could not be loaded.</div>
       <div class="d-flex align-items-center justify-content-between gap-2 mt-2 d-none" id="testFileActive">
         <span class="small text-truncate"><i class="bi bi-file-earmark-music me-1" aria-hidden="true"></i><span id="testFileName"></span></span>
         <button type="button" class="btn btn-sm btn-outline-secondary flex-shrink-0" id="testFileClear" data-i18n="btn_test_file_clear">Use microphone</button>
       </div>
       <div class="form-text small" data-i18n="msg_test_file_hint">With a file chosen, Start plays it instead of listening to the microphone: out loud, at normal speed, until it ends. It stays on this device and is forgotten when the page reloads.</div>
+      <div class="form-text small" data-i18n="msg_test_sample_hint">The sample is the 2-minute soundscape that the BirdNET website and BirdNET-Analyzer use as their example.</div>
     </div>
 
     <hr class="my-4 opacity-25">

@@ -23,6 +23,8 @@
  *                         audio to spectrogram frames, and frames to the boxes
  *                         of each 3 s window, which takes each window's noise
  *                         floor as an input (weights untouched)
+ *   sample/<file>.flac    the BirdNET website's sample soundscape (2 min, 32 kHz), for the
+ *                         developer option that tests with an audio file
  *   manifest.json         sizes and SHA-256 of everything the app loads, and each
  *                         model's source (repository, commit, file), shown in the settings
  *
@@ -48,6 +50,9 @@ const LIVE_APP = { repo: 'birdnet-team/birdnet-live-app', commit: 'c61c2ba5036d7
 // BirdBox: its release v2.1.0. Its Just-Bird file is the same as at the BirdNET website's
 // (dev) commit, 24632a5.
 const BIRDBOX = { repo: 'birdnet-team/BirdBox', commit: '1f3bd3125eb9074599db8442f94bbc807c81128b', version: '2.1.0' };
+// BirdNET website: the commit that added its sample soundscape, BirdNET-Analyzer's example
+// recording (birdnet_analyzer/example/soundscape.wav) at 32 kHz
+const WEBSITE = { repo: 'birdnet-team/birdnet-website', commit: 'd70c211f91ba30b903d33466002fbacb78b181ec' };
 
 const encodePath = path => path.split('/').map(encodeURIComponent).join('/');
 const raw = (src, path) => `https://raw.githubusercontent.com/${src.repo}/${src.commit}/${encodePath(path)}`;
@@ -63,6 +68,7 @@ const TAXONOMY = 'taxonomy.csv';   // BirdNET Live's taxonomy: the common names 
 const GEO_MODEL = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL.onnx';
 const GEO_LABELS = 'BirdNET+_Geomodel_V3.0.5_Global_10K_FP16_BNL_Labels.txt';
 const BIRDBOX_MODEL = 'Just-Bird_fp16.onnx';
+const SAMPLE = 'BirdNET_soundscape_32kHz.flac';
 
 // Where a model comes from, for the settings' model list: repository, commit and file
 const source = (src, dir, name, sha256) => ({
@@ -78,6 +84,7 @@ const FILES = {
   geoLabels: { url: raw(LIVE_APP, `assets/models/${GEO_LABELS}`), name: GEO_LABELS, sha256: '1f7460c1b47b40f8aafcd6a90a08c7415484bc172bb55d61ccec6a57903fc9a7' },
   taxonomy: { url: raw(LIVE_APP, `assets/models/${TAXONOMY}`), name: TAXONOMY, sha256: '7616d9a810e27ea8969f1bc9a205fae0d63c0500640ef0f199ce809a4639e4d2' },
   birdboxModel: { url: raw(BIRDBOX, `docs/models/${BIRDBOX_MODEL}`), name: BIRDBOX_MODEL, sha256: '34b5720cb4fb65d5201d9e9d7cecd3b670d4838552d2a84a6843964407f7e057' },
+  sample: { url: raw(WEBSITE, `public/audio/${SAMPLE}`), name: SAMPLE, sha256: '50c09b9e683cfdf81c40a522c3d86317419a714591f073d80c2101f390527526' },
 };
 
 // Species groups (labels column class). The model's non-animal classes
@@ -496,6 +503,9 @@ async function main() {
   writeIfChanged(join(DIST, 'birdbox', `${birdboxName}.spectrogram.onnx`), stream.spectrogram);
   writeIfChanged(join(DIST, 'birdbox', `${birdboxName}.detect.onnx`), stream.detect);
 
+  // --- Sample soundscape, unchanged ------------------------------------------
+  writeIfChanged(join(DIST, 'sample', SAMPLE), readFileSync(paths.sample));
+
   // --- Manifest -----------------------------------------------------------
   const manifest = {
     sources: {
@@ -542,11 +552,16 @@ async function main() {
       floorWindowSeconds: floorWindow,
       frameOrigin,
     },
+    sample: {
+      name: 'BirdNET sample soundscape',
+      file: entry(`sample/${SAMPLE}`),
+      source: source(WEBSITE, 'public/audio', SAMPLE, FILES.sample.sha256),
+    },
   };
   writeIfChanged(join(DIST, 'manifest.json'), JSON.stringify(manifest, null, 2));
 
   // Remove stale derived files from earlier model versions
-  for (const dir of ['v3', 'geo', 'birdbox']) {
+  for (const dir of ['v3', 'geo', 'birdbox', 'sample']) {
     const keep = new Set(Object.values(manifest[dir]).flatMap(v => v && typeof v === 'object' ? (v.path ? [v.path] : Object.values(v).map(x => x?.path)) : []).filter(Boolean));
     const walk = rel => readdirSync(join(DIST, rel), { withFileTypes: true }).forEach(d => {
       const p = `${rel}/${d.name}`;

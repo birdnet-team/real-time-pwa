@@ -137,6 +137,15 @@ class Detector {
     this.geo = null;
   }
 
+  /**
+   * The sample soundscape, for the developer option that tests with a file: its name
+   * and bytes, checked and kept in the model cache like the models.
+   */
+  async sample() {
+    const m = await getManifest();
+    return { name: m.sample.file.path.split('/').pop(), data: await fetchAsset(m.sample.file) };
+  }
+
   /** The models' manifest: names, versions, sources and sizes (the settings list them). */
   manifest() {
     return getManifest();
