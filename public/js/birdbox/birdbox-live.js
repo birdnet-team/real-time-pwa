@@ -631,9 +631,17 @@ class BirdBoxLive {
       ctx.strokeRect(x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0));
       ctx.setLineDash([]);
       if (!it.label) continue;
-      // The species on a tag above the box, unless another tag is there already
-      const tw = ctx.measureText(it.label).width + 8, tx = Math.max(v.labelLeft || 0, Math.min(x0, v.width - tw)), ty = Math.max(14, y0 - 2);
-      if (tags.some(o => o.x < tx + tw + 2 && o.x + o.w + 2 > tx && Math.abs(o.y - ty) < 16)) continue;
+      // The species on a tag above the box. Where another tag is there already (boxes
+      // that reach the top of the spectrogram all put theirs in its top row), the tag
+      // goes inside the box, one row down at a time, and only if none is free, nowhere
+      const tw = ctx.measureText(it.label).width + 8, tx = Math.max(v.labelLeft || 0, Math.min(x0, v.width - tw));
+      const free = y => !tags.some(o => o.x < tx + tw + 2 && o.x + o.w + 2 > tx && Math.abs(o.y - y) < 16);
+      let ty = Math.max(14, y0 - 2);
+      if (!free(ty)) {
+        const bottom = Math.min(y1, v.height);
+        for (ty = Math.max(0, y0) + 15; ty <= bottom && !free(ty); ty += 16);
+        if (ty > bottom) continue;
+      }
       tags.push({ x: tx, y: ty, w: tw });
       ctx.fillStyle = it.color;
       ctx.globalAlpha = 0.9;
