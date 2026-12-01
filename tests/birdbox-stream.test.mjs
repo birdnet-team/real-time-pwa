@@ -82,3 +82,48 @@ test('live() gives the rows of a whole-file run while dropping audio', { skip: !
   assert.ok(fileRows.length > 50, `the audio gives rows to compare (${fileRows.length})`);
   assert.deepStrictEqual(ordered(liveRows), ordered(fileRows));
 });
+
+test('live() and finish() give the rows of a whole-file run at a recording\'s end', { skip: !haveModels && 'models missing: run npm run fetch-models' }, async () => {
+  const ort = await import(join(ORT, 'ort.wasm.min.mjs'));
+  ort.env.wasm.wasmPaths = `${ORT}/`;
+  ort.env.wasm.numThreads = 1;
+  ort.env.logLevel = 'error';
+  const { StreamGraph, readyWindows, fileEnd } = await import(join(ROOT, 'public', 'js', 'birdbox', 'birdbox-stream.js'));
+  const m = JSON.parse(readFileSync(join(MODELS, 'manifest.json'), 'utf8')).birdbox;
+  const models = { spectrogram: readFileSync(join(MODELS, m.spectrogram.path)), detect: readFileSync(join(MODELS, m.model.path)) };
+  const graph = await StreamGraph.create(ort, models, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' },
+    { floorWindowSeconds: m.floorWindowSeconds, frameOrigin: m.frameOrigin });
+  const song = syntheticSong(20);
+  const all = (data, rows) => { const out = []; for (let r = 0; r < rows; r++) out.push(Array.from(data.subarray(r * 9, r * 9 + 9))); return out; };
+
+  // Shorter than a window, just after a window's end, in the middle of the grid, and exactly on it
+  for (const seconds of [2, 4.6, 17.3, 18]) {
+    const audio = song.slice(0, Math.round(seconds * SR));
+    const fileRows = [];
+    let fileNext = 0;
+    for await (const chunk of graph.run(audio, CONF, 8)) { fileRows.push(...all(chunk.data, chunk.rows)); fileNext = chunk.next; }
+
+    // Live as the app feeds it, then the end of the recording as BirdBoxLive._finish does it
+    const live = graph.live();
+    const liveRows = [];
+    let next = 0;
+    for (let i = 0; i < audio.length; i += 1365) {
+      live.push(audio.slice(i, i + 1365));
+      const ready = readyWindows(live.length);
+      if (ready <= next) continue;
+      const res = await live.windows(CONF, next, Math.min(ready - next, 8));
+      liveRows.push(...all(res.data, res.rows));
+      next = res.next;
+    }
+    for (;;) {
+      const res = await live.finish(CONF, next, 8);
+      liveRows.push(...all(res.data, res.rows));
+      if (res.next === next) break;
+      next = res.next;
+    }
+    for (const row of liveRows) row[8] = Math.fround(fileEnd(audio.length));
+
+    assert.equal(next, fileNext, `${seconds} s: windows`);
+    assert.deepEqual(ordered(liveRows), ordered(fileRows), `${seconds} s: rows`);
+  }
+});

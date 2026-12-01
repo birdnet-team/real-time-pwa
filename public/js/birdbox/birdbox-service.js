@@ -84,11 +84,24 @@ class BirdBoxService {
    * @returns {Promise<{data: Float32Array, rows: number, next: number, ms: number}>}
    */
   liveWindows(from, count) {
+    return this._liveJob('windows', from, count);
+  }
+
+  /**
+   * The recording has ended: rows of `count` of its remaining windows, from `from` on,
+   * the audio after its end filled up with silence, as at a file's end.
+   * @returns {Promise<{data: Float32Array, rows: number, next: number, end: number, ms: number}>}
+   */
+  liveFinish(from, count) {
+    return this._liveJob('finish', from, count);
+  }
+
+  _liveJob(type, from, count) {
     if (this.job) return Promise.reject(new Error('A detection is already running'));
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.job = { id, resolve, reject };
-      this.worker.postMessage({ type: 'windows', id, from, count, conf: RAW_CONF });
+      this.worker.postMessage({ type, id, from, count, conf: RAW_CONF });
     });
   }
 

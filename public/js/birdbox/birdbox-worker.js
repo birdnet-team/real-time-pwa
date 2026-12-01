@@ -44,11 +44,12 @@ self.onmessage = async ({ data: msg }) => {
     }
     return;
   }
-  if (msg.type !== 'windows') return;
+  if (msg.type !== 'windows' && msg.type !== 'finish') return;
   try {
     const t0 = performance.now();
     if (!live) throw new Error('no recording in progress');
-    const result = await live.windows(msg.conf, msg.from, msg.count);
+    // finish: the recording has ended, its last windows are filled up with silence
+    const result = await live[msg.type](msg.conf, msg.from, msg.count);
     post({ type: 'result', id: msg.id, ms: performance.now() - t0, ...result }, [result.data.buffer]);
   } catch (err) {
     post({ type: 'error', id: msg.id, error: String(err?.message || err) });

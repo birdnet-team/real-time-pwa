@@ -422,6 +422,34 @@ export class StreamGraph {
         }
         return { data, rows, next: from + count };
       },
+      /**
+       * The recording has ended: the rows of `count` of its remaining windows, from
+       * `from` on, as run() gives them at a file's end. The audio after the last sample
+       * is silence up to the end of the last window, rows that start in it go and the
+       * others end where the audio does, and the file end (column 8) is the end of the
+       * last window (`end`; the rows of the windows before carry NO_END, the caller
+       * gives them `end` too). Added for Real Time PWA: the last second or so of
+       * audio, which no window had reached, gets its boxes too.
+       */
+      async finish(conf, from, count) {
+        const target = paddedLength(n), total = windowCount(n);
+        const content = f32(f32(n) / SAMPLE_RATE), end = f32(f32(target) / SAMPLE_RATE);
+        const padded = end > f32(content + f32(0.5 / SAMPLE_RATE));
+        count = Math.min(count, total - from);
+        if (count <= 0) return { data: new Float32Array(0), rows: 0, next: from, end };
+        await graph._frames(frames, source, target, graph._last(from + count - 1), WINDOW_FRAMES);
+        const { data, rows } = await graph._detect(frames, from, count, conf);
+        let kept = 0;
+        for (let r = 0; r < rows; r++) {
+          const o = r * 9, t0 = data[o + 1], t1 = padded ? Math.min(data[o + 2], content) : data[o + 2];
+          if (padded && !(t0 < content && t1 > t0)) continue;
+          if (kept !== r) data.copyWithin(kept * 9, o, o + 9);
+          data[kept * 9 + 2] = t1;
+          data[kept * 9 + 8] = end;
+          kept++;
+        }
+        return { data: data.slice(0, kept * 9), rows: kept, next: from + count, end };
+      },
     };
   }
 }

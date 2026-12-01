@@ -27,7 +27,7 @@
  */
 import { StreamConverter } from './resample.js';
 import { birdbox, RAW_CONF } from './birdbox-service.js';
-import { analyzedTo as analyzedAfter, readyWindows } from './birdbox-stream.js';
+import { analyzedTo as analyzedAfter, fileEnd, readyWindows } from './birdbox-stream.js';
 import { fuseBoxes } from './birdbox-fusion.js';
 import { boxCrops, SR, v3 } from './v3-service.js';
 import { catalog } from './species.js';
@@ -191,6 +191,7 @@ class BirdBoxLive {
     const s = this.session;
     if (!s?.open) return;
     s.open = false;
+    s.stopped = true;   // stopped, not failed: the loop finishes the stream (_finish)
     s.wake?.();
     // No later window can change a box now
     s.pending = new Set();
@@ -253,8 +254,8 @@ class BirdBoxLive {
   }
 
   /** New audio to the BirdBox worker, once its stream has started. */
-  _sendAudio(s) {
-    if (!s.live || s.n <= s.sent || !s.open) return;
+  _sendAudio(s, last = false) {
+    if (!s.live || s.n <= s.sent || (!s.open && !last)) return;
     if (s.sent < s.base) {
       // Cannot happen while the worker takes the audio as it comes; were it ever, the stream would have a hole
       s.open = false;
@@ -298,12 +299,35 @@ class BirdBoxLive {
         this._trim(s);
         this._update(s);
       }
+      if (s.stopped && this.session === s) await this._finish(s);
     } catch (err) {
       if (err.cancelled || this.session !== s || !this.enabled) return;
       console.error('BirdBox:', err);
       s.open = false;
       this._setStatus({ state: 'error', message: err.message });
     }
+  }
+
+  /**
+   * Listening has stopped: the audio that came after the last window the loop ran,
+   * up to about 1.5 s, still gets its boxes. Its last windows run with the audio after
+   * the end filled up with silence, and every row gets the recording's end, as when
+   * BirdBox runs on a file: so the last window owns its boxes up to the end.
+   */
+  async _finish(s) {
+    this._sendAudio(s, true);
+    const samples = s.sent - s.streamStart, end = fileEnd(samples);
+    for (;;) {
+      const res = await birdbox.liveFinish(s.next, LIVE_MAX_WINDOWS);
+      if (this.session !== s) return;
+      s.data = appendRows(s.data, s.rows, res.data);
+      s.rows += res.rows;
+      if (res.next === s.next) break;   // no window left
+      s.next = res.next;
+    }
+    for (let r = 0; r < s.rows; r++) s.data[r * 9 + 8] = end;
+    s.fusion = {};   // its rows changed: fused anew
+    this._update(s);
   }
 
   /** Rows of windows that ended more than KEEP_SECONDS ago go: their boxes are off the spectrogram. */
