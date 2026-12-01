@@ -134,6 +134,13 @@ class BirdBoxLive {
   _preload() {
     if (this.preloading) return this.preloading;
     const run = this.preloading = (async () => {
+      // On the Live page, the detection downloads all models one after the other, BirdBox's
+      // last (birdnet/detector.js): wait for that, so they do not download twice at once
+      const detection = window.BirdNETDetector?.loading;
+      if (detection) {
+        this._setStatus({ state: 'loading', pct: 0 });
+        await detection.catch(() => {});
+      }
       const m = await getManifest();
       const sizes = { birdbox: m.birdbox.spectrogram.size + m.birdbox.model.size, v3: m.v3.model.size };
       const total = sizes.birdbox + sizes.v3, done = { birdbox: 0, v3: 0 };

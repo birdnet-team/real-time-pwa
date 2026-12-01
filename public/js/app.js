@@ -317,6 +317,8 @@ function initDetector(isLive) {
       if (status.state === "loading") {
         const key = { birdnet: "status_loading_birdnet", geo: "status_loading_geo", birdbox: "status_loading_birdbox" }[status.part];
         updateStatus(key, formatMB(status.loaded, status.total), formatMB(status.total, status.total));
+        // BirdBox switched on: its line follows its download, which is part of this one
+        if (status.part === "birdbox" && birdboxEnabled) updateBirdBoxDisplay({ state: "loading", pct: Math.floor(100 * status.loaded / status.total) });
       } else if (status.state === "ready") {
         detectorReady = true;
         if (!isListening) updateStatus("status_ready");

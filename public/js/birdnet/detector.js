@@ -67,24 +67,29 @@ class Detector {
    */
   load() {
     if (!this.loading) {
-      const run = this.loading = (async () => {
+      const progress = (part, size) => p => {
+        if (!p.cached) this._setStatus({ state: 'loading', part, loaded: p.loaded, total: p.total || size });
+      };
+      // Set at once: loadGeo() waits for it, so a location that arrives early does not
+      // start the geomodel's download alongside BirdNET's
+      const birdnet = this.birdnetStep = (async () => {
         const m = await getManifest();
-        const progress = (part, entry) => p => {
-          if (!p.cached) this._setStatus({ state: 'loading', part, loaded: p.loaded, total: p.total || entry.size });
-        };
         this._setStatus({ state: 'loading', part: 'birdnet', loaded: 0, total: m.v3.model.size });
         await catalog.load();
-        await v3.ensure(progress('birdnet', m.v3.model));
+        await v3.ensure(progress('birdnet', m.v3.model.size));
+      })();
+      const run = this.loading = (async () => {
+        await birdnet;
+        const m = await getManifest();
         // The same download as loadGeo's (model-store shares it), with its progress
-        await fetchAsset(m.geo.model, progress('geo', m.geo.model));
+        await fetchAsset(m.geo.model, progress('geo', m.geo.model.size));
         await this.loadGeo();
         // BirdBox's two files, one after the other, as one download
         const parts = [m.birdbox.spectrogram, m.birdbox.model];
-        const total = { size: parts.reduce((sum, e) => sum + e.size, 0) };
+        const total = parts.reduce((sum, e) => sum + e.size, 0), report = progress('birdbox', total);
         let done = 0;
         for (const entry of parts) {
-          const report = progress('birdbox', total);
-          await fetchAsset(entry, p => report({ ...p, loaded: done + p.loaded, total: total.size }));
+          await fetchAsset(entry, p => report({ ...p, loaded: done + p.loaded, total }));
           done += entry.size;
         }
         this._setStatus({ state: 'ready' });
@@ -98,10 +103,11 @@ class Detector {
     return this.loading;
   }
 
-  /** The geomodel and the labels (Explore needs no more). */
+  /** The geomodel and the labels (Explore needs no more); on the Live page, after BirdNET (load). */
   loadGeo() {
     if (!this.geoLoading) {
       const run = this.geoLoading = (async () => {
+        await this.birdnetStep?.catch(() => {});
         const m = (await getManifest()).geo;
         const [model, index] = await Promise.all([fetchAsset(m.model), fetchJson(m.index), catalog.load()]);
         const pool = new OrtPool({ name: 'birdnet-geo', size: 1 });
