@@ -133,10 +133,16 @@ class BirdBoxLive {
 
   _preload() {
     if (this.preloading) return this.preloading;
+    // On the Live page, the detection downloads all models one after the other, BirdBox's
+    // last (birdnet/detector.js). Once it is ready, BirdBox's files are in the cache: its
+    // status says so at once, while they are read from there below, and a failure there
+    // still shows as an error
+    const detector = window.BirdNETDetector;
+    const preloaded = detector?.status.state === 'ready';
+    if (preloaded) this._setStatus({ state: this.session?.open ? 'active' : 'ready' });
     const run = this.preloading = (async () => {
-      // On the Live page, the detection downloads all models one after the other, BirdBox's
-      // last (birdnet/detector.js): wait for that, so they do not download twice at once
-      const detection = window.BirdNETDetector?.loading;
+      // Still downloading: wait for it, so the models do not download twice at once
+      const detection = preloaded ? null : detector?.loading;
       if (detection) {
         this._setStatus({ state: 'loading', pct: 0 });
         await detection.catch(() => {});
