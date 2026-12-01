@@ -144,10 +144,10 @@ function updateUIText() {
     }
   });
   
-  // Update status text if not currently recording/processing
+  // While the models load, the next progress update brings the numbers back
   // (Dynamic status updates will use the new translation map)
-  if (!isListening && !detectorReady) {
-    updateStatus("status_init");
+  if (!isListening && !detectorReady && document.getElementById("recordButton")) {
+    updateStatus("status_loading");
   }
 }
 
@@ -284,7 +284,8 @@ const detector = () => (detectorConnected ? window.BirdNETDetector : null);
 
 /**
  * Connects the detection module once it has loaded. The Live page loads BirdNET V3.0
- * (about 65 MB, once; then from the cache), Explore only the geomodel.
+ * (about 65 MB, once; then from the cache) and then the geomodel (about 7 MB), and can
+ * record once both are ready; Explore loads only the geomodel.
  */
 function initDetector(isLive) {
   const connect = () => {
@@ -308,17 +309,22 @@ function initDetector(isLive) {
     };
     d.setLabelLang(currentLabelLang).then(refreshSpeciesList, () => {});
     if (geolocation) updateLocation();
-    if (!isLive) return;
+    if (!isLive) {
+      d.loadGeo().catch(() => {});
+      return;
+    }
     d.onStatus = (status) => {
-      if (status.state === "loading") updateStatus("status_loading_percent", status.pct ?? 0);
-      else if (status.state === "ready") {
+      if (status.state === "loading") {
+        updateStatus(status.part === "geo" ? "status_loading_geo" : "status_loading_birdnet",
+          formatMB(status.loaded, status.total), formatMB(status.total, status.total));
+      } else if (status.state === "ready") {
         detectorReady = true;
         if (!isListening) updateStatus("status_ready");
         const btn = recordButtonEl();
         if (btn) btn.disabled = false;
       } else if (status.state === "error") updateStatus("status_worker_error");
     };
-    updateStatus("status_loading_percent", 0);
+    updateStatus("status_loading");
     d.load().catch(() => {});
   };
   if (window.BirdNETDetector) connect();
@@ -329,6 +335,12 @@ function initDetector(isLive) {
       if (!detectorConnected) updateStatus("status_worker_error");
     }, { once: true });
   }
+}
+
+/** Megabytes for the loading line: whole ones, or one decimal for a file under 10 MB, in the app's language. */
+function formatMB(bytes, total) {
+  const digits = total < 10 * 1048576 ? 1 : 0;
+  return new Intl.NumberFormat(currentUiLang, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(bytes / 1048576);
 }
 
 /** One analysed window: the list, the status line, and the species BirdBox may name boxes after. */
@@ -771,7 +783,7 @@ function initUIControls() {
           geoWatchId = null;
         }
         updateGeoDisplay("status_geo_disabled", null);
-        detector()?.clearLocation();
+        clearLocation();
 
         // Handle Explore page state change
         if (document.getElementById("exploreList")) {
@@ -1167,6 +1179,9 @@ const GEO_MAIN_KEYS = {
   status_geo_unsupported: "main_geo_failed",
 };
 
+// Whether the geomodel's scores for the current location are in use (updateLocation)
+let geoApplied = false;
+
 function updateGeoDisplay(key, coords) {
   const status = geoStatusEl();
   const coordsEl = geoCoordsEl();
@@ -1175,9 +1190,11 @@ function updateGeoDisplay(key, coords) {
     status.setAttribute("data-i18n", key);
   }
   const main = geoMainEl();
-  if (main && GEO_MAIN_KEYS[key]) {
-    main.textContent = t(GEO_MAIN_KEYS[key]);
-    main.setAttribute("data-i18n", GEO_MAIN_KEYS[key]);
+  // With a location, the filter is only active once the geomodel has scored it
+  const mainKey = key === "status_geo_acquired" && !geoApplied ? "main_geo_loading" : GEO_MAIN_KEYS[key];
+  if (main && mainKey) {
+    main.textContent = t(mainKey);
+    main.setAttribute("data-i18n", mainKey);
   }
   if (coordsEl) {
     coordsEl.textContent = coords
@@ -1212,7 +1229,7 @@ function getGeolocation() {
       console.warn("Geolocation error", err);
       geolocation = null;
       updateGeoDisplay("status_geo_failed", null);
-      detector()?.clearLocation();
+      clearLocation();
       refreshSpeciesList();
     },
     {
@@ -1235,8 +1252,19 @@ async function updateLocation() {
     return;
   }
   // The filter was switched off, or the position lost, while the geomodel ran
-  if (!geoEnabled || !geolocation) d.clearLocation();
+  if (!geoEnabled || !geolocation) {
+    clearLocation();
+  } else if (!geoApplied) {
+    geoApplied = true;
+    updateGeoDisplay("status_geo_acquired", geolocation);
+  }
   refreshSpeciesList();
+}
+
+/** No location filter (switched off, or no position): until the geomodel scores a new location. */
+function clearLocation() {
+  geoApplied = false;
+  detector()?.clearLocation();
 }
 
 /* ==========================================================================

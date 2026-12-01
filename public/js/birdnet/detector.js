@@ -57,15 +57,25 @@ class Detector {
 
   /* ---------------- models ---------------- */
 
-  /** BirdNET V3.0 and its labels: downloaded (or restored from the cache) and started. */
+  /**
+   * BirdNET V3.0, then the geomodel, with their labels: downloaded (or restored from
+   * the cache) and started. Status while downloading: { state: 'loading', part:
+   * 'birdnet' | 'geo', loaded, total } in bytes. The geomodel comes along even with the
+   * location filter off, so switching it on later also works offline.
+   */
   load() {
     if (!this.loading) {
       const run = this.loading = (async () => {
-        this._setStatus({ state: 'loading', pct: 0 });
+        const m = await getManifest();
+        const progress = (part, entry) => p => {
+          if (!p.cached) this._setStatus({ state: 'loading', part, loaded: p.loaded, total: p.total || entry.size });
+        };
+        this._setStatus({ state: 'loading', part: 'birdnet', loaded: 0, total: m.v3.model.size });
         await catalog.load();
-        await v3.ensure(p => {
-          if (!p.cached && p.total) this._setStatus({ state: 'loading', pct: Math.min(99, Math.floor(100 * p.loaded / p.total)) });
-        });
+        await v3.ensure(progress('birdnet', m.v3.model));
+        // The same download as loadGeo's (model-store shares it), with its progress
+        await fetchAsset(m.geo.model, progress('geo', m.geo.model));
+        await this.loadGeo();
         this._setStatus({ state: 'ready' });
       })();
       run.catch(err => {
