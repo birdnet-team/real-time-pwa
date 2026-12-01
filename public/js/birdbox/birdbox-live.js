@@ -439,17 +439,21 @@ class BirdBoxLive {
   }
 
   /**
-   * The box to score next: the earliest one that can no longer change. While the app
-   * listens, a box that may still change waits, and a short box near the end waits for
-   * the audio around it.
+   * The box to score next: the earliest one that can no longer change, else the
+   * earliest that still may. A box is scored as soon as it appears, so its species
+   * shows with it (on a dashed box while the next windows may change it); if it does
+   * change, the new box is scored anew. A short box near the end waits for the audio
+   * around it.
    */
   _nextBox(s) {
+    let early = null;
     for (const [key, want] of s.wanted) {
       if (s.scores.has(key)) { s.wanted.delete(key); continue; }
-      if (s.scoring.has(key) || (want.later && s.open) || !boxCrops(want.g, s.n, s.open)) continue;
-      return key;
+      if (s.scoring.has(key) || !boxCrops(want.g, s.n, s.open)) continue;
+      if (!(want.later && s.open)) return key;
+      early ??= key;
     }
-    return null;
+    return early;
   }
 
   /** BirdNET V3.0 on the audio of one box. Only birds are kept: BirdBox finds bird sounds. */
