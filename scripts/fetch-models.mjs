@@ -47,9 +47,9 @@ const FORCE = process.argv.includes('--force');
 // versions and citations on the About page (src/about.njk) with them.
 // BirdNET Live: its main branch with the November 2026 models (BirdNET+ V3.0 BNL, taxonomy v0.5)
 const LIVE_APP = { repo: 'birdnet-team/birdnet-live-app', commit: 'c61c2ba5036d73f102cca9b54557184aee7dedab' };
-// BirdBox: its release v2.1.0. Its Just-Bird file is the same as at the BirdNET website's
-// (dev) commit, 24632a5.
-const BIRDBOX = { repo: 'birdnet-team/BirdBox', commit: '1f3bd3125eb9074599db8442f94bbc807c81128b', version: '2.1.0' };
+// BirdBox: its release v2.2.0. Just-Bird's weights are those of v2.1.0; its graph computes the
+// spectrogram in two stages of matrix products (BirdBox #83), about 15% faster per window.
+const BIRDBOX = { repo: 'birdnet-team/BirdBox', commit: '6a014745be9a5a8854c6de0ba3b82cd98833cec4', version: '2.2.0' };
 // BirdNET website: the commit that added its sample soundscape, BirdNET-Analyzer's example
 // recording (birdnet_analyzer/example/soundscape.wav) at 32 kHz
 const WEBSITE = { repo: 'birdnet-team/birdnet-website', commit: 'd70c211f91ba30b903d33466002fbacb78b181ec' };
@@ -83,7 +83,7 @@ const FILES = {
   geoModel: { url: lfs(LIVE_APP, `assets/models/${GEO_MODEL}`), name: GEO_MODEL, sha256: '86a074fe542207e10a01bc073265dbf6338c8da04d31682c7821874430e0678e' },
   geoLabels: { url: raw(LIVE_APP, `assets/models/${GEO_LABELS}`), name: GEO_LABELS, sha256: '1f7460c1b47b40f8aafcd6a90a08c7415484bc172bb55d61ccec6a57903fc9a7' },
   taxonomy: { url: raw(LIVE_APP, `assets/models/${TAXONOMY}`), name: TAXONOMY, sha256: '7616d9a810e27ea8969f1bc9a205fae0d63c0500640ef0f199ce809a4639e4d2' },
-  birdboxModel: { url: raw(BIRDBOX, `docs/models/${BIRDBOX_MODEL}`), name: BIRDBOX_MODEL, sha256: '34b5720cb4fb65d5201d9e9d7cecd3b670d4838552d2a84a6843964407f7e057' },
+  birdboxModel: { url: raw(BIRDBOX, `docs/models/${BIRDBOX_MODEL}`), name: BIRDBOX_MODEL, sha256: 'a74cee9f5c2cfb1f79e201df1bb669f544f5225a56f3d01448716fba7129e71f' },
   sample: { url: raw(WEBSITE, `public/audio/${SAMPLE}`), name: SAMPLE, sha256: '50c09b9e683cfdf81c40a522c3d86317419a714591f073d80c2101f390527526' },
 };
 
