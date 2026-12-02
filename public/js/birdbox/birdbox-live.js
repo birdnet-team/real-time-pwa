@@ -32,6 +32,7 @@ import { fuseBoxes } from './birdbox-fusion.js';
 import { boxCrops, SR, v3 } from './v3-service.js';
 import { catalog } from './species.js';
 import { getManifest } from './model-store.js';
+import { BoxColors } from './box-colors.js';
 
 const CONF = 0.15;            // BirdBox's confidence until the app sets it (setBoxes): the website's default
 const PHRASE_GAP = 0.05;      // seconds: BirdBox's phrase gap until the app sets it, the website's default
@@ -76,9 +77,9 @@ class BirdBoxLive {
   constructor() {
     this.enabled = false;
     this.session = null;      // the time the app listens with BirdBox on (newSession)
-    this.past = [];           // boxes of earlier sessions, as drawn when they ended: { t0, t1, flo, fhi, label, color }
+    this.past = [];           // boxes of earlier sessions, as drawn when they ended: { t0, t1, flo, fhi, label, sp }
     this.timeline = 0;        // seconds of the spectrogram the earlier sessions take: the current one starts here
-    this.colors = new Map();  // species -> its color on the spectrogram
+    this.boxColors = new BoxColors(SPECIES_COLORS);   // the species' colors, by what is on screen
     this.labelLang = 'en_us';
     this.conf = CONF;         // BirdBox's confidence and phrase gap (setBoxes)
     this.gap = PHRASE_GAP;
@@ -125,7 +126,7 @@ class BirdBoxLive {
     birdbox.stop();
     this.past = [];
     this.timeline = 0;
-    this.colors.clear();
+    this.boxColors.clear();
     this.preloading = null;
     this._setStatus({ state: 'off' });
     this.requestDraw();
@@ -246,7 +247,7 @@ class BirdBoxLive {
     this.stop();
     for (const b of s.songs) {
       const sp = this._suggested(s, b);
-      this.past.push({ t0: s.offset + b.t0, t1: s.offset + b.t1, flo: b.flo, fhi: b.fhi, label: sp === NONE ? '' : catalog.name(sp), color: this._color(sp) });
+      this.past.push({ t0: s.offset + b.t0, t1: s.offset + b.t1, flo: b.flo, fhi: b.fhi, label: sp === NONE ? '' : catalog.name(sp), sp });
     }
     this.timeline = s.offset + s.inSamples / s.inRate;
     v3.cancel('birdbox');
@@ -521,12 +522,6 @@ class BirdBoxLive {
     return pick ? pick.s : NONE;
   }
 
-  _color(species) {
-    if (species === NONE) return DETECTED_COLOR;
-    if (!this.colors.has(species)) this.colors.set(species, SPECIES_COLORS[this.colors.size % SPECIES_COLORS.length]);
-    return this.colors.get(species);
-  }
-
   /* ---------------- settings from the page ---------------- */
 
   /**
@@ -634,10 +629,14 @@ class BirdBoxLive {
         const sp = this._suggested(s, b), born = s.open ? s.born.get(b.id) : null;
         const pop = calm || born == null ? 1 : Math.min(1, (clock - born) / POP_MS);
         if (pop < 1) this._popping = true;
-        items.push({ t0, t1, flo: b.flo, fhi: b.fhi, label: sp === NONE ? '' : catalog.name(sp), color: this._color(sp), dashed: s.pending.has(b), pop });
+        items.push({ t0, t1, flo: b.flo, fhi: b.fhi, label: sp === NONE ? '' : catalog.name(sp), sp, dashed: s.pending.has(b), pop });
       }
     }
 
+    // The species' colors for this frame (box-colors.js), from the boxes that are drawn: within the frequencies shown
+    const drawn = items.filter(it => Y(Math.max(it.flo, v.minFreq)) > 0 && Y(Math.min(it.fhi, v.maxFreq)) < v.height);
+    const colors = this.boxColors.frame(drawn.filter(it => it.sp !== NONE).map(it => it.sp));
+    for (const it of items) it.color = it.sp === NONE ? DETECTED_COLOR : colors.get(it.sp);
     ctx.font = LABEL_FONT;
     ctx.textBaseline = 'alphabetic';
     const tags = [];
