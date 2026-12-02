@@ -74,12 +74,20 @@ Pull requests to `main` need the CI workflow (`.github/workflows/ci.yaml`) to pa
 
 ## License
 
-- **Source Code**: The source code for this project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
-- **BirdNET+ V3.0** (BirdNET Live's build, downloaded at build time): the model weights and labels are licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and come with an acceptable use policy ([`MODEL_LICENSE`](https://github.com/birdnet-team/birdnet-live-app/blob/main/MODEL_LICENSE) and [`ACCEPTABLE_USE.md`](https://github.com/birdnet-team/birdnet-live-app/blob/main/ACCEPTABLE_USE.md) in the BirdNET Live repository).
-- **BirdNET+ Geomodel V4.0** (its release v4.0, downloaded at build time): the model weights and labels are licensed under the Apache License 2.0 and come with an acceptable use policy (`LICENSE-MODELS.md` and `ACCEPTABLE_USE.md` in [the release](https://github.com/birdnet-team/geomodel/releases/tag/v4.0)).
-- **BirdBox** (downloaded at build time): the model weights are licensed under the [GNU Affero General Public License v3.0](https://www.gnu.org/licenses/agpl-3.0.html), in every format; see BirdBox's [licensing notice](https://github.com/birdnet-team/BirdBox/blob/main/NOTICE.md).
+Real Time PWA's own source code is licensed under the [MIT License](LICENSE).
 
-Please ensure you review and adhere to the specific license terms provided with each model.
+The models are not part of this repository: `scripts/fetch-models.mjs` downloads them at build time, and the deployed app serves them. Each keeps its own license:
+
+- **BirdNET+ V3.0** (BirdNET Live's build): the model weights and labels are licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and come with an acceptable use policy ([`MODEL_LICENSE`](https://github.com/birdnet-team/birdnet-live-app/blob/main/MODEL_LICENSE) and [`ACCEPTABLE_USE.md`](https://github.com/birdnet-team/birdnet-live-app/blob/main/ACCEPTABLE_USE.md) in the BirdNET Live repository).
+- **BirdNET+ Geomodel V4.0** (its release v4.0): the model weights and labels are licensed under the Apache License 2.0 and come with an acceptable use policy (`LICENSE-MODELS.md` and `ACCEPTABLE_USE.md` in [the release](https://github.com/birdnet-team/geomodel/releases/tag/v4.0)).
+- **BirdBox**: the model weights are licensed under the [GNU Affero General Public License v3.0](LICENSE-AGPL-3.0), in every format; see BirdBox's [licensing notice](https://github.com/birdnet-team/BirdBox/blob/main/NOTICE.md).
+
+Because the app offers the BirdBox weights to its users and runs them, the deployed app as a whole is subject to the AGPL-3.0:
+
+- **Running or deploying the app with the BirdBox weights** has to comply with the AGPL-3.0. If you modify it and let users interact with it over a network, you must offer them its source code.
+- **Reusing the app's own code** on its own, in a project that does not use the BirdBox weights, is possible under the MIT terms.
+
+See [NOTICE.md](NOTICE.md) for the full breakdown, including the sample soundscape and the libraries in `vendor/`.
 
 ## Citation
 

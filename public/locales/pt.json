@@ -149,6 +149,7 @@
   "about_privacy_link": "Política de Privacidade e Aviso Legal",
   "about_github_title": "Real Time PWA no GitHub",
   "about_github_desc": "O código fonte do Real Time PWA está disponível no GitHub. Sinta-se à vontade para inspecionar o código, reportar problemas ou contribuir com melhorias!",
+  "about_github_license": "O código do Real Time PWA está sob a licença MIT. Os modelos mantêm as suas próprias licenças: o BirdNET+ V3.0 e o geomodelo a licença Apache 2.0, com uma política de uso aceitável, e o BirdBox a AGPL-3.0, à qual a aplicação no seu todo está sujeita. Detalhes: <a href=\"https://github.com/birdnet-team/real-time-pwa/blob/main/NOTICE.md\" target=\"_blank\" rel=\"noopener\">NOTICE.md</a>.",
   "about_btn_repo": "Ver Repositório",
   "about_related_title": "Projetos relacionados",
   "about_related_live": "BirdNET Live, a app BirdNET para Android, iOS e Windows, cujos modelos e deteção esta app usa:",

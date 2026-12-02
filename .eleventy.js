@@ -31,6 +31,8 @@ module.exports = function (eleventyConfig) {
 
   // BirdNET V3.0, its geomodel and BirdBox, fetched and verified by scripts/fetch-models.mjs (npm run fetch-models)
   eleventyConfig.addPassthroughCopy({ "_models/dist": "models" });
+  // BirdBox's weights are AGPL-3.0: its license text goes with them (NOTICE.md)
+  eleventyConfig.addPassthroughCopy({ "LICENSE-AGPL-3.0": "models/birdbox/LICENSE-AGPL-3.0" });
 
   return {
     pathPrefix: "/real-time-pwa/",
