@@ -1157,6 +1157,64 @@ function setupSettingsToggle() {
   document.addEventListener("keydown", (evt) => {
     if (evt.key === "Escape") setState(false);
   });
+
+  setupDrawerSwipe(drawer, overlay, () => setState(false));
+}
+
+/**
+ * A swipe to the right closes the settings: the drawer follows the finger, and closes
+ * when let go past 30% of its width or with a flick; otherwise it goes back. Not from a
+ * slider, a dropdown or a text field (a slider moved to the right must not close it),
+ * and not when the finger first moves up or down: that scrolls the settings.
+ */
+function setupDrawerSwipe(drawer, overlay, close) {
+  const IGNORE = "input, select, textarea, [contenteditable]";
+  let swipe = null;
+  const reset = () => {
+    drawer.style.transition = "";
+    drawer.style.transform = "";
+    if (overlay) {
+      overlay.style.transition = "";
+      overlay.style.opacity = "";
+    }
+  };
+  drawer.addEventListener("touchstart", (e) => {
+    swipe = null;
+    if (e.touches.length !== 1 || !drawer.classList.contains("open") || e.target.closest(IGNORE)) return;
+    const t = e.touches[0];
+    swipe = { x: t.clientX, y: t.clientY, dx: 0, horizontal: null, recent: [] };
+  }, { passive: true });
+  drawer.addEventListener("touchmove", (e) => {
+    if (!swipe || e.touches.length !== 1) return;
+    const t = e.touches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+    if (swipe.horizontal === null) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;   // not yet clear which way
+      swipe.horizontal = dx > 0 && Math.abs(dx) > 1.2 * Math.abs(dy);
+      if (!swipe.horizontal) { swipe = null; return; }
+      drawer.style.transition = "none";
+      if (overlay) overlay.style.transition = "none";
+    }
+    swipe.dx = Math.max(0, dx);
+    const now = performance.now();
+    swipe.recent.push([now, swipe.dx]);
+    while (swipe.recent.length > 2 && now - swipe.recent[0][0] > 100) swipe.recent.shift();   // the last 100 ms
+    drawer.style.transform = `translateX(${swipe.dx}px)`;
+    if (overlay) overlay.style.opacity = String(1 - swipe.dx / drawer.offsetWidth);
+  }, { passive: true });
+  drawer.addEventListener("touchend", () => {
+    if (!swipe?.horizontal) { swipe = null; return; }
+    const { dx, recent } = swipe;
+    swipe = null;
+    // A flick: over 0.5 px per ms to the right at the end
+    const [t0, x0] = recent[0], [t1, x1] = recent[recent.length - 1];
+    const flick = dx > 30 && t1 > t0 && (x1 - x0) / (t1 - t0) > 0.5;
+    reset();   // with its transition back: from where the finger left it, closed or open
+    if (dx > 0.3 * drawer.offsetWidth || flick) close();
+  });
+  drawer.addEventListener("touchcancel", () => {
+    if (swipe?.horizontal) reset();
+    swipe = null;
+  });
 }
 
 /**

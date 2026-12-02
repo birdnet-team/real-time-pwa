@@ -170,6 +170,7 @@ main { padding-bottom: 4.5rem; }
   overflow-y: auto;            /* vertical scroll */
   overscroll-behavior: contain;/* prevent bounce chaining */
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;         /* sideways is the swipe that closes it (setupDrawerSwipe) */
 }
 .settings-drawer.open { 
   transform: translateX(0); 
