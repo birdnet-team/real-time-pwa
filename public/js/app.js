@@ -1507,6 +1507,7 @@ function getGeolocation() {
 
   geoWatchId = navigator.geolocation.watchPosition(
     (pos) => {
+      geoFailed = false;   // a position after an error before the first
       geolocation = {
         lat: pos.coords.latitude,
         lon: pos.coords.longitude,
@@ -1517,7 +1518,14 @@ function getGeolocation() {
       updateLocation();
     },
     (err) => {
-      console.warn("Geolocation error", err);
+      // A watch reports a timeout when no new position came in time, as for a phone lying
+      // still: the last position stays, and so does the location filter. Only a refusal,
+      // or an error before any position, means there is none.
+      if (geolocation && err.code !== 1 /* PERMISSION_DENIED */) {
+        console.info(`Geolocation: ${err.message || `error ${err.code}`}; keeping the last position`);
+        return;
+      }
+      console.warn("Geolocation error", err.code, err.message);
       geolocation = null;
       geoFailed = true;
       updateGeoDisplay("status_geo_failed", null);
