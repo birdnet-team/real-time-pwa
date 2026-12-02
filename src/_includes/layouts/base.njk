@@ -32,33 +32,36 @@
   <script src="{{ '/js/app.js' | url }}"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      // An update installs a new service worker, which takes over at once (sw.js). Until
-      // then the old one served this visit, possibly the new page with the old scripts
-      // from its cache. Reload once, so everything comes from the same version; not
-      // while recording, and not when the first service worker is installed.
-      const hadController = !!navigator.serviceWorker.controller;
+      const page = "{{ app.version }}";
+      // A service worker's version; null when it does not say (before v0.4.17) or not in time
+      const versionOf = (worker, ms = 3000) => new Promise(resolve => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(null), ms);
+        channel.port1.onmessage = ({ data }) => { clearTimeout(timer); resolve(data?.version || null); };
+        worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+      });
+      // The service worker that served this visit's scripts, from its cache. When its
+      // version is not this page's (an update that has not installed), the line shows both.
+      const served = navigator.serviceWorker.controller ? versionOf(navigator.serviceWorker.controller) : null;
+      served?.then(version => {
+        const line = document.getElementById('appVersion');
+        if (line && version && version !== page) line.textContent = `Real Time PWA ${version} (page ${page})`;
+      });
+      // An update installs a new service worker, which takes over at once (sw.js). When the
+      // one before served scripts of another version than this page (or does not say which),
+      // reload once, so everything comes from the same version. Not when the first service
+      // worker is installed, not when the same version is installed again (DevTools'
+      // "Update on reload" does that on every load), and not while recording.
       let reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloading || document.querySelector('#recordButton.recording')) return;
+      navigator.serviceWorker.addEventListener('controllerchange', async () => {
+        if (!served || reloading || (await served) === page) return;
+        if (reloading || document.querySelector('#recordButton.recording')) return;
         reloading = true;
         location.reload();
       });
       window.addEventListener('load', () => {
         navigator.serviceWorker.register("{{ '/sw.js' | url }}").catch(console.error);
       });
-      // The scripts come from the service worker's cache: when its version is not this
-      // page's (an update that did not install), the line shows both
-      const controller = navigator.serviceWorker.controller;
-      const line = document.getElementById('appVersion');
-      if (controller && line) {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = ({ data }) => {
-          if (data?.version && data.version !== line.dataset.version) {
-            line.textContent = `Real Time PWA ${data.version} (page ${line.dataset.version})`;
-          }
-        };
-        controller.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
-      }
     }
   </script>
 </body>
