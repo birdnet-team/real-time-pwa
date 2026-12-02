@@ -297,7 +297,7 @@ const detector = () => (detectorConnected ? window.BirdNETDetector : null);
 
 /**
  * Connects the detection module once it has loaded. The Live page loads BirdNET V3.0
- * (about 65 MB, once; then from the cache), the geomodel (about 7 MB) and BirdBox
+ * (about 65 MB, once; then from the cache), the geomodel (about 9 MB) and BirdBox
  * (about 19 MB), and can record once all three are there; Explore loads only the geomodel.
  */
 function initDetector(isLive) {
@@ -445,7 +445,7 @@ function renderModelInfo() {
     const src = info.source;
     row("lbl_model_version", info.version);
     if (src) {
-      const link = el("a", null, `${src.repo.split("/").pop()} @ ${src.commit.slice(0, 7)}`);
+      const link = el("a", null, `${src.repo.split("/").pop()} @ ${src.release || src.commit.slice(0, 7)}`);
       link.href = src.url;
       link.target = "_blank";
       link.rel = "noopener";

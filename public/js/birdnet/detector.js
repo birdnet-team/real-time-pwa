@@ -11,8 +11,8 @@
  *   longer, the rate drops by 0.3 Hz, down to 0.1 Hz (inference_window_driver.dart).
  * - Each window's scores go through post-process.js: sensitivity, pooling, score
  *   multipliers, support gate, threshold, top 10, then the adaptive location filter.
- * - The geomodel (BirdNET+ Geomodel V3.0.5) gives every species' chance of
- *   occurring at the location and week, for the filter and for Explore.
+ * - The geomodel (BirdNET+ Geomodel V4.0) scores how often each species is
+ *   encountered at the location and week, for the filter and for Explore.
  *
  * BirdNET V3.0 runs in one worker, shared with BirdBox (birdbox/v3-service.js),
  * and the geomodel in a small one of its own.
@@ -112,7 +112,7 @@ class Detector {
         const m = (await getManifest()).geo;
         const [model, index] = await Promise.all([fetchAsset(m.model), fetchJson(m.index), catalog.load()]);
         const pool = new OrtPool({ name: 'birdnet-geo', size: 1 });
-        await pool.start(model, { input: m.input, output: m.output });
+        await pool.start(model, { input: m.input, output: m.output, sessionConfig: m.sessionConfig });
         this.geoPool = pool;
         this.geoIndex = index;
       })();
@@ -128,9 +128,15 @@ class Detector {
   async setLocation(lat, lon, date = new Date()) {
     await this.loadGeo();
     const r = await this.geoPool.run('run', { data: Float32Array.from([lat, lon, geoWeek(date)]), dims: [1, 3] });
-    const scores = new Float32Array(catalog.count).fill(NaN);
-    this.geoIndex.forEach((label, k) => { scores[label] = r.scores[k]; });
-    this.geo = { scores, neutral: abundantFrom(r.scores) };
+    // The geomodel knows more species than BirdNET (-1): only BirdNET's count, also for
+    // what an abundant species scores here, as on BirdNET Live's build pruned to them
+    const scores = new Float32Array(catalog.count).fill(NaN), own = [];
+    this.geoIndex.forEach((label, k) => {
+      if (label < 0) return;
+      scores[label] = r.scores[k];
+      own.push(r.scores[k]);
+    });
+    this.geo = { scores, neutral: abundantFrom(own) };
   }
 
   clearLocation() {
