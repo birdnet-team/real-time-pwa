@@ -76,6 +76,7 @@ let lastSpectroColumnTime = 0;
 // Geolocation State
 let geolocation = null;
 let geoWatchId = null;
+let geoFailed = false;     // the last request for the position failed (denied, timed out)
 
 // Caching
 let lastSpeciesList = null; // Cache for explore page filtering
@@ -274,18 +275,7 @@ document.addEventListener("DOMContentLoaded", () => {
     getGeolocation();
   } else {
     updateGeoDisplay("status_geo_disabled", null);
-    if (isExplore) {
-      // Show hint instead of full list if geo is off
-      const container = document.getElementById("exploreList");
-      if (container) {
-        container.innerHTML = `
-          <div class="col-12 text-center py-5 text-muted">
-            <i class="bi bi-geo-alt-slash fs-1 d-block mb-3 opacity-25"></i>
-            <p data-i18n="msg_explore_geo_disabled">${t("msg_explore_geo_disabled")}</p>
-          </div>
-        `;
-      }
-    }
+    if (isExplore) renderExploreList(null);   // why there is no list, and the button to get one
   }
 });
 
@@ -949,19 +939,8 @@ function initUIControls() {
         }
         updateGeoDisplay("status_geo_disabled", null);
         clearLocation();
-
-        // Handle Explore page state change
-        if (document.getElementById("exploreList")) {
-           const container = document.getElementById("exploreList");
-           container.innerHTML = `
-            <div class="col-12 text-center py-5 text-muted">
-              <i class="bi bi-geo-alt-slash fs-1 d-block mb-3 opacity-25"></i>
-              <p data-i18n="msg_explore_geo_disabled">${t("msg_explore_geo_disabled")}</p>
-            </div>
-          `;
-        } else {
-          renderDetections();
-        }
+        if (document.getElementById("exploreList")) renderExploreList(null);
+        else renderDetections();
       }
     });
   }
@@ -1321,6 +1300,40 @@ function renderDetections(pooled) {
 }
 
 /**
+ * Explore without a location's scores. Geolocation off: what the list needs, and a
+ * button that switches it on (the settings' switch, so it is stored the same way).
+ * Waiting for the position or the geomodel: a spinner. The position failed: a button
+ * to ask again.
+ */
+function renderExploreNoLocation(container) {
+  if (geoEnabled && !geoFailed) {
+    container.innerHTML = `
+      <div class="col-12 text-center py-5 text-muted">
+        <div class="spinner-border mb-3" role="status"></div>
+        <p>${t("status_geo_requesting")}</p>
+      </div>`;
+    return;
+  }
+  const [msg, btn] = geoEnabled ? ["msg_explore_geo_failed", "btn_geo_retry"] : ["msg_explore_geo_disabled", "btn_enable_geo"];
+  container.innerHTML = `
+    <div class="col-12 text-center py-5 text-muted">
+      <i class="bi bi-geo-alt-slash fs-1 d-block mb-3 opacity-25"></i>
+      <p>${t(msg)}</p>
+      <button type="button" class="btn btn-primary" id="exploreGeoBtn"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>${t(btn)}</button>
+    </div>`;
+  container.querySelector("#exploreGeoBtn").addEventListener("click", () => {
+    const toggle = document.getElementById("geoToggle");
+    if (toggle && !toggle.checked) {
+      toggle.checked = true;
+      toggle.dispatchEvent(new Event("change"));   // stores it and asks for the position
+    } else {
+      getGeolocation();   // on already: ask again
+    }
+    renderExploreList(null);
+  });
+}
+
+/**
  * Renders the list of local species (Explore View).
  */
 function renderExploreList(list) {
@@ -1328,17 +1341,13 @@ function renderExploreList(list) {
   const sourceList = list || lastSpeciesList;
 
   const container = document.getElementById("exploreList");
-  if (!container || !sourceList) return;
-
-  if (!geolocation || !geoEnabled) {
-    container.innerHTML = `
-      <div class="col-12 text-center py-5 text-muted">
-        <i class="bi bi-geo-alt-slash fs-1 d-block mb-3 opacity-25"></i>
-        <p data-i18n="msg_explore_geo_disabled">${t("msg_explore_geo_disabled")}</p>
-      </div>
-    `;
+  if (!container) return;
+  // No scores for a location yet: why, and what to do
+  if (!geoEnabled || !geoApplied) {
+    renderExploreNoLocation(container);
     return;
   }
+  if (!sourceList) return;
 
   const sorted = sourceList
     .filter(item => item.geoscore >= geoThreshold) 
@@ -1436,6 +1445,7 @@ function renderGeoMain() {
 
 function getGeolocation() {
   if (!navigator.geolocation) {
+    geoFailed = true;
     updateGeoDisplay("status_geo_unsupported", null);
     return;
   }
@@ -1444,6 +1454,7 @@ function getGeolocation() {
     geoWatchId = null;
   }
   updateGeoDisplay("status_geo_requesting", null);
+  geoFailed = false;
 
   geoWatchId = navigator.geolocation.watchPosition(
     (pos) => {
@@ -1459,9 +1470,10 @@ function getGeolocation() {
     (err) => {
       console.warn("Geolocation error", err);
       geolocation = null;
+      geoFailed = true;
       updateGeoDisplay("status_geo_failed", null);
       clearLocation();
-      refreshSpeciesList();
+      if (document.getElementById("exploreList")) renderExploreList(null);
     },
     {
       enableHighAccuracy: true,
