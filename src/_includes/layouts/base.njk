@@ -66,10 +66,11 @@
 
     // "offline" on the version line while the server cannot be reached: the page and the
     // app then come from the cache, and an update cannot arrive. A HEAD request, which the
-    // service worker leaves to the network (it answers GET only).
+    // service worker leaves to the network (it answers GET only). For development only
+    // (a phone testing through port forwarding): not on the deployed site.
     (() => {
       const mark = document.getElementById('appOffline');
-      if (!mark) return;
+      if (!mark || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
       let timer = 0;
       const check = async () => {
         clearTimeout(timer);
