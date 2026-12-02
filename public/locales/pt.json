@@ -15,6 +15,7 @@
   "status_file_failed": "Não foi possível reproduzir o ficheiro de teste.",
   "status_file_ended": "Ficheiro de teste reproduzido até ao fim. Toque em 'Iniciar' para o reproduzir de novo.",
   "status_stopped": "Parado. Toque em 'Iniciar' para retomar.",
+  "status_mic_lost": "O microfone deixou de enviar som. Toque em 'Iniciar' para tentar de novo.",
   "status_browser_old": "Navegador muito antigo. Por favor atualize.",
   "status_audio_failed": "Falha na configuração de áudio. Por favor atualize.",
   "btn_start": "Iniciar",

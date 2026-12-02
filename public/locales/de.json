@@ -15,6 +15,7 @@
   "status_file_failed": "Die Testdatei konnte nicht abgespielt werden.",
   "status_file_ended": "Testdatei zu Ende abgespielt. Tippe auf 'Start', um sie erneut abzuspielen.",
   "status_stopped": "Gestoppt. Tippe auf 'Start'.",
+  "status_mic_lost": "Das Mikrofon liefert keinen Ton mehr. Tippe auf 'Start', um es erneut zu versuchen.",
   "status_browser_old": "Browser zu alt. Bitte aktualisieren.",
   "status_audio_failed": "Audio-Fehler. Bitte neu laden.",
   "btn_start": "Start",

@@ -488,11 +488,24 @@ function setupRecordButton() {
 // gives up there, and lets go of what it got after that stop, so only one graph runs.
 let listenRun = 0;
 
-async function startListening() {
+// The microphone's audio reaches the page in chunks of 2048 samples, about 23 per second
+// (audio-processor.js). When none has come for AUDIO_STALL_MS although the audio runs, or
+// the microphone's track has ended, listening starts again with a new microphone stream.
+// Seen in Chromium after the browser paused the audio for some 20 s: the microphone's node
+// then gives nothing, though its track still says "live", and "Listening…" went on with
+// no audio. When the new start brings no audio either, a second; then it stops and says so.
+const AUDIO_STALL_MS = 3000;
+const AUDIO_MAX_RESTARTS = 2;
+let lastAudioAt = 0;
+let audioWatchdog = 0;
+let audioRestarts = 0;
+
+async function startListening({ restart = false } = {}) {
   if (!detectorReady) {
     updateStatus("status_loading");
     return;
   }
+  if (!restart) audioRestarts = 0;
   const run = ++listenRun, stale = () => run !== listenRun;
   try {
     isListening = true;
@@ -548,6 +561,7 @@ async function startListening() {
 
     if (!(await setupAudioGraph(source, stale))) return;
     fileSource?.start();
+    if (!testFile) watchAudio(run);
     updateStatus("status_listening");
   } catch (e) {
     if (stale()) return;   // stopped while starting: nothing failed
@@ -565,9 +579,41 @@ async function newAudioContext() {
   return ctx;
 }
 
+/** The watchdog for start number `run` (see AUDIO_STALL_MS). */
+function watchAudio(run) {
+  clearInterval(audioWatchdog);
+  lastAudioAt = performance.now();
+  audioWatchdog = setInterval(() => {
+    if (run !== listenRun || !isListening || !audioContext) { clearInterval(audioWatchdog); return; }
+    if (document.hidden) return;   // listening stops then anyway (visibilitychange)
+    if (audioContext.state !== "running") {
+      // Paused by the browser or the system: try to go on, and count from when it runs
+      audioContext.resume().catch(() => {});
+      lastAudioAt = performance.now();
+      return;
+    }
+    const ended = currentStream?.getAudioTracks().some(track => track.readyState === "ended");
+    if (!ended && performance.now() - lastAudioAt < AUDIO_STALL_MS) return;
+    restartListening(ended ? "the microphone ended" : `no audio for ${AUDIO_STALL_MS / 1000} s`);
+  }, 1000);
+}
+
+async function restartListening(why) {
+  clearInterval(audioWatchdog);
+  stopListening();
+  if (++audioRestarts > AUDIO_MAX_RESTARTS) {
+    console.warn(`Audio: ${why}; stopped after ${AUDIO_MAX_RESTARTS} new starts`);
+    updateStatus("status_mic_lost");
+    return;
+  }
+  console.warn(`Audio: ${why}; starting again`);
+  await startListening({ restart: true });
+}
+
 function stopListening() {
   listenRun++;   // a start still on its way gives up
   isListening = false;
+  clearInterval(audioWatchdog);
   releaseWakeLock();
   
   // UI Updates
@@ -660,6 +706,8 @@ async function setupAudioGraph(source, stale) {
     // Handle audio data from the worklet
     workletNode.port.onmessage = (event) => {
       const input = event.data;
+      lastAudioAt = performance.now();
+      audioRestarts = 0;
       detector()?.push(input);
       if (birdboxEnabled) birdBox()?.push(input);
     };

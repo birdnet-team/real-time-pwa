@@ -15,6 +15,7 @@
   "status_file_failed": "Het testbestand kon niet worden afgespeeld.",
   "status_file_ended": "Testbestand tot het einde afgespeeld. Tik op 'Start' om het opnieuw af te spelen.",
   "status_stopped": "Gestopt. Tik op 'Start' om te hervatten.",
+  "status_mic_lost": "De microfoon levert geen geluid meer. Tik op 'Start' om het opnieuw te proberen.",
   "status_browser_old": "Browser te oud. Update a.u.b.",
   "status_audio_failed": "Audio setup mislukt. Ververs a.u.b.",
   "btn_start": "Start",

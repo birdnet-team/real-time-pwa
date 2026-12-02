@@ -15,6 +15,7 @@
   "status_file_failed": "Le fichier de test n'a pas pu être lu.",
   "status_file_ended": "Fichier de test lu jusqu'à la fin. Appuyez sur 'Démarrer' pour le relire.",
   "status_stopped": "Arrêté. Appuie sur 'Démarrer' pour reprendre.",
+  "status_mic_lost": "Le microphone n'envoie plus de son. Appuie sur 'Démarrer' pour réessayer.",
   "status_browser_old": "Navigateur trop ancien. Veuillez mettre à jour.",
   "status_audio_failed": "Échec de la configuration audio. Veuillez actualiser.",
   "btn_start": "Démarrer",

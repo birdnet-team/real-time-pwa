@@ -15,6 +15,7 @@
   "status_file_failed": "The test file could not be played.",
   "status_file_ended": "Test file played to the end. Tap 'Start' to play it again.",
   "status_stopped": "Stopped. Tap 'Start' to resume.",
+  "status_mic_lost": "The microphone stopped sending audio. Tap 'Start' to try again.",
   "status_browser_old": "Browser too old. Please update.",
   "status_audio_failed": "Audio setup failed. Please refresh.",
   "btn_start": "Start",

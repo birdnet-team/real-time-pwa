@@ -15,6 +15,7 @@
   "status_file_failed": "Impossibile riprodurre il file di prova.",
   "status_file_ended": "File di prova riprodotto fino alla fine. Tocca 'Avvia' per riprodurlo di nuovo.",
   "status_stopped": "Fermato. Tocca 'Avvia' per riprendere.",
+  "status_mic_lost": "Il microfono non invia più audio. Tocca 'Avvia' per riprovare.",
   "status_browser_old": "Browser troppo vecchio. Aggiorna.",
   "status_audio_failed": "Configurazione audio fallita. Ricarica.",
   "btn_start": "Avvia",
