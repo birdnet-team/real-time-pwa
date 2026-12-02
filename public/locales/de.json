@@ -23,6 +23,7 @@
   "sec_detection": "Detektionen & Modell",
   "lbl_use_geo": "Standort verwenden",
   "lbl_coordinates": "Koordinaten",
+  "lbl_offline": "offline",
   "status_geo_waiting": "Warte auf Standort…",
   "status_geo_disabled": "Standort deaktiviert.",
   "status_geo_requesting": "Frage Standort ab…",

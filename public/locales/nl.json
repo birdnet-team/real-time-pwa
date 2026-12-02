@@ -23,6 +23,7 @@
   "sec_detection": "Detectie & Model",
   "lbl_use_geo": "Gebruik locatie",
   "lbl_coordinates": "Coördinaten",
+  "lbl_offline": "offline",
   "status_geo_waiting": "Wachten op locatie…",
   "status_geo_disabled": "Locatie uitgeschakeld.",
   "status_geo_requesting": "Locatie opvragen…",

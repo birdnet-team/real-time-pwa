@@ -23,6 +23,7 @@
   "sec_detection": "Deteção e Modelo",
   "lbl_use_geo": "Usar geolocalização",
   "lbl_coordinates": "Coordenadas",
+  "lbl_offline": "sem ligação",
   "status_geo_waiting": "A aguardar geolocalização…",
   "status_geo_disabled": "Geolocalização desativada.",
   "status_geo_requesting": "A pedir geolocalização…",

@@ -23,6 +23,7 @@
   "sec_detection": "Распознавание и Модель",
   "lbl_use_geo": "Использовать геолокацию",
   "lbl_coordinates": "Координаты",
+  "lbl_offline": "офлайн",
   "status_geo_waiting": "Ожидание геолокации…",
   "status_geo_disabled": "Геолокация отключена.",
   "status_geo_requesting": "Запрос геолокации…",
