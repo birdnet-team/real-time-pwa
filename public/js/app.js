@@ -22,7 +22,6 @@ const PLACEHOLDER_IMAGE_URL = (window.PATH_PREFIX || "/") + "img/dummy.webp";
 // Spectrogram settings
 const SPECTRO_FFT_SIZE = 2048;
 const SPECTRO_DEFAULT_DURATION_SEC = 20;
-const SPECTRO_DEFAULT_GAIN = 1.5;
 const SPECTRO_SMOOTHING = 0.0; // 0.0 = crisp details, 1.0 = very smooth
 const SPECTRO_MIN_FREQ_DEFAULT = 0;
 const SPECTRO_MAX_FREQ_DEFAULT = 12000;
@@ -198,7 +197,6 @@ let spectroMaxFreq = store.getFloat("bn_spec_max_freq", SPECTRO_MAX_FREQ_DEFAULT
 let spectroMinDb = store.getFloat("bn_spec_min_db", -145);
 let spectroMaxDb = store.getFloat("bn_spec_max_db", -65);
 let spectroDurationSec = store.getFloat("bn_spec_duration", SPECTRO_DEFAULT_DURATION_SEC);
-let spectroGain = store.getFloat("bn_spec_gain", SPECTRO_DEFAULT_GAIN);
 let spectroAxisTicks = store.getFloat("bn_spec_axis_ticks", 9); 
 let colormapName = store.get("bn_colormap", "viridis");
 let colormapFn = d3.interpolateViridis; // Updated in init
@@ -979,10 +977,6 @@ function initUIControls() {
       spectroColumnSeconds = spectroDurationSec / spectroCanvas.width;
     }
   }, (v) => `${v}s`, "bn_spec_duration");
-
-  bindRange("gainRange", spectroGain, (v) => {
-    spectroGain = v;
-  }, (v) => `${v.toFixed(1)}×`, "bn_spec_gain");
 
   bindRange("birdboxConfRange", birdboxConf * 100, (v) => {
     birdboxConf = v / 100;
