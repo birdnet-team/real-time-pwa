@@ -37,7 +37,7 @@
   "lbl_mic_gain": "Guadagno Mic",
   "msg_geo_hint": "Filtra le specie in base alla tua posizione attuale.",
   "lbl_use_birdbox": "Usa BirdBox",
-  "msg_birdbox_hint": "Disegna riquadri attorno ai suoni degli uccelli nello spettrogramma e li nomina in base agli uccelli che BirdNET rileva. Richiede un dispositivo veloce.",
+  "msg_birdbox_hint": "Disegna riquadri attorno ai suoni degli uccelli nello spettrogramma e li nomina in base a ciò che BirdNET rileva. Richiede un dispositivo veloce.",
   "sec_birdbox": "BirdBox",
   "sec_developer": "Sviluppatore",
   "lbl_test_file": "Prova con un file audio",

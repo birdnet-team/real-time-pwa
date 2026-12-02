@@ -13,8 +13,8 @@
  *   and 0.05 s).
  * - BirdNET V3.0 scores every box on its own audio: its time span (at least 1 s),
  *   with everything outside its frequency band, and the parts that smaller boxes
- *   inside it cover, replaced by background noise (region-cut.js). Only birds count.
- * - A box is named after its best-scoring bird among the species on the app's
+ *   inside it cover, replaced by background noise (region-cut.js).
+ * - A box is named after its best-scoring label among those on the app's
  *   detection list since listening started (setHeard): BirdNET V3.0 on the whole
  *   windows, after the app's threshold and location filter. Among those, any of the
  *   box's CANDIDATES best scores names it. Unlike the website, which takes the
@@ -457,7 +457,10 @@ class BirdBoxLive {
     return early;
   }
 
-  /** BirdNET V3.0 on the audio of one box. Only birds are kept: BirdBox finds bird sounds. */
+  /**
+   * BirdNET V3.0 on the audio of one box. Every label is kept, not only birds: BirdBox
+   * also boxes frogs, insects, voices or music, and a box named so is no bird.
+   */
   async _scoreBox(s, key, sound) {
     s.scoring.add(key);
     const read = (from, to) => (from < s.base || to > s.n ? null : s.audio.slice(from - s.base, to - s.base));
@@ -466,8 +469,7 @@ class BirdBoxLive {
       if (this.session !== s) return;
       // null: the box's audio is gone (scoring fell far behind): it stays without a species.
       // Scores of labels known for false positives are lowered first, as in BirdNET Live.
-      s.scores.set(key, (out || []).filter(([c]) => catalog.cls[c] === catalog.aves)
-        .map(([c, p]) => [c, p * catalog.factor[c]]).filter(([, p]) => p >= MIN_SCORE));
+      s.scores.set(key, (out || []).map(([c, p]) => [c, p * catalog.factor[c]]).filter(([, p]) => p >= MIN_SCORE));
       s.retryMs = RETRY_MS;
       s.scoring.delete(key);
       s.wanted.delete(key);
@@ -502,17 +504,17 @@ class BirdBoxLive {
   _candidates(s, key) {
     let cands = s.candidates.get(key);
     if (cands) return cands;
-    const birds = s.scores.get(key);
-    if (!birds) return null;
-    cands = birds.map(([c, p]) => ({ s: c, p })).sort((a, b) => b.p - a.p).slice(0, CANDIDATES);
+    const scores = s.scores.get(key);
+    if (!scores) return null;
+    cands = scores.map(([c, p]) => ({ s: c, p })).sort((a, b) => b.p - a.p).slice(0, CANDIDATES);
     s.candidates.set(key, cands);
     return cands;
   }
 
   /**
-   * The species BirdNET V3.0 gives a box, or NONE: its best-scoring bird among the
+   * The species BirdNET V3.0 gives a box, or NONE: its best-scoring label among the
    * species on the detection list since listening started. A single box is short,
-   * and its best bird at a middling score is often wrong; a species the whole
+   * and its best label at a middling score is often wrong; a species the whole
    * windows also show is right far more often.
    */
   _suggested(s, b) {
@@ -526,13 +528,13 @@ class BirdBoxLive {
 
   /**
    * Species on the app's detection list (label indices): they name boxes from now
-   * on, and the boxes already drawn at once. Only birds name boxes.
+   * on, and the boxes already drawn at once. Every label names boxes, not only birds.
    */
   setHeard(indices) {
     const s = this.session;
     if (!s?.open) return;
     let added = false;
-    for (const i of indices) if (catalog.cls?.[i] === catalog.aves && !s.heard.has(i)) { s.heard.add(i); added = true; }
+    for (const i of indices) if (!s.heard.has(i)) { s.heard.add(i); added = true; }
     if (added) this.requestDraw();
   }
 

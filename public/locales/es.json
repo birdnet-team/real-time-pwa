@@ -37,7 +37,7 @@
   "lbl_mic_gain": "Ganancia Mic",
   "msg_geo_hint": "Filtra especies según tu ubicación actual.",
   "lbl_use_birdbox": "Usar BirdBox",
-  "msg_birdbox_hint": "Dibuja recuadros alrededor de los sonidos de aves en el espectrograma y los nombra según las aves que detecta BirdNET. Necesita un dispositivo rápido.",
+  "msg_birdbox_hint": "Dibuja recuadros alrededor de los sonidos de aves en el espectrograma y los nombra según lo que detecta BirdNET. Necesita un dispositivo rápido.",
   "sec_birdbox": "BirdBox",
   "sec_developer": "Desarrollo",
   "lbl_test_file": "Probar con un archivo de audio",

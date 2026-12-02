@@ -37,7 +37,7 @@
   "lbl_mic_gain": "Gain Micro",
   "msg_geo_hint": "Filtre les espèces en fonction de ta position actuelle.",
   "lbl_use_birdbox": "Utiliser BirdBox",
-  "msg_birdbox_hint": "Dessine des cadres autour des sons d'oiseaux sur le spectrogramme et les nomme d'après les oiseaux que BirdNET détecte. Nécessite un appareil rapide.",
+  "msg_birdbox_hint": "Dessine des cadres autour des sons d'oiseaux sur le spectrogramme et les nomme d'après ce que BirdNET détecte. Nécessite un appareil rapide.",
   "sec_birdbox": "BirdBox",
   "sec_developer": "Développeur",
   "lbl_test_file": "Tester avec un fichier audio",

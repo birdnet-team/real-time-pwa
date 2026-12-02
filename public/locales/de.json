@@ -37,7 +37,7 @@
   "lbl_mic_gain": "Mikrofon-Verstärkung",
   "msg_geo_hint": "Filtert Arten basierend auf deinem aktuellen Standort.",
   "lbl_use_birdbox": "BirdBox verwenden",
-  "msg_birdbox_hint": "Zeichnet Kästen um Vogelstimmen im Spektrogramm und benennt sie nach den Vögeln, die BirdNET erkennt. Braucht ein schnelles Gerät.",
+  "msg_birdbox_hint": "Zeichnet Kästen um Vogelstimmen im Spektrogramm und benennt sie nach dem, was BirdNET erkennt. Braucht ein schnelles Gerät.",
   "sec_birdbox": "BirdBox",
   "sec_developer": "Entwickler",
   "lbl_test_file": "Mit einer Audiodatei testen",

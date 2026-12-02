@@ -37,7 +37,7 @@
   "lbl_mic_gain": "Microfoon Versterking",
   "msg_geo_hint": "Filtert soorten op basis van je huidige locatie.",
   "lbl_use_birdbox": "BirdBox gebruiken",
-  "msg_birdbox_hint": "Tekent kaders rond vogelgeluiden in het spectrogram en benoemt ze naar de vogels die BirdNET herkent. Heeft een snel apparaat nodig.",
+  "msg_birdbox_hint": "Tekent kaders rond vogelgeluiden in het spectrogram en benoemt ze naar wat BirdNET herkent. Heeft een snel apparaat nodig.",
   "sec_birdbox": "BirdBox",
   "sec_developer": "Ontwikkelaar",
   "lbl_test_file": "Testen met een audiobestand",
