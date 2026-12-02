@@ -266,6 +266,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initSpectrogramCanvas(); // Initialize canvas size immediately to prevent layout shift
     initBirdBox();
     initTestFile();
+    initResetSettings();
   }
 
   // Handle Geolocation Initialization
@@ -1492,6 +1493,16 @@ function initTestFile() {
     updateTestFileDisplay();
   });
   updateTestFileDisplay();
+}
+
+/** Developer: every setting back to its default (the app's keys only; the models are in the cache storage). */
+function initResetSettings() {
+  document.getElementById("resetSettingsBtn")?.addEventListener("click", () => {
+    if (!window.confirm(t("msg_reset_settings_confirm"))) return;
+    if (isListening) stopListening();
+    Object.keys(localStorage).filter(k => k.startsWith("bn_")).forEach(k => localStorage.removeItem(k));
+    location.reload();
+  });
 }
 
 function updateTestFileDisplay() {
