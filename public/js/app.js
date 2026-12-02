@@ -192,8 +192,11 @@ function updateStatus(key, ...args) {
 // Spectrogram
 let spectroMinFreq = store.getFloat("bn_spec_min_freq", SPECTRO_MIN_FREQ_DEFAULT);
 let spectroMaxFreq = store.getFloat("bn_spec_max_freq", SPECTRO_MAX_FREQ_DEFAULT);
-let spectroMinDb = store.getFloat("bn_spec_min_db", -120);
-let spectroMaxDb = store.getFloat("bn_spec_max_db", -40);
+// BirdNET Live's range: -80 to 0 dB of its spectrogram (Hann window, FFT not normalized) is
+// -147.5 to -67.5 dB of the AnalyserNode's (Blackman window, divided by the FFT size), measured
+// on recordings. The sliders go in steps of 5.
+let spectroMinDb = store.getFloat("bn_spec_min_db", -145);
+let spectroMaxDb = store.getFloat("bn_spec_max_db", -65);
 let spectroDurationSec = store.getFloat("bn_spec_duration", SPECTRO_DEFAULT_DURATION_SEC);
 let spectroGain = store.getFloat("bn_spec_gain", SPECTRO_DEFAULT_GAIN);
 let spectroAxisTicks = store.getFloat("bn_spec_axis_ticks", 9); 
@@ -898,9 +901,7 @@ function drawSpectrogram() {
       // Normalize dB to 0..1 range
       let norm = (db - spectroMinDb) / (spectroMaxDb - spectroMinDb);
       norm = Math.max(0, Math.min(1, norm));
-      
-      // Optional: slight gamma for contrast
-      norm = Math.pow(norm, 0.8);
+      // Linear, as in BirdNET Live
 
       // Map to Y pixels (flip Y so low freq is at bottom)
       // Calculate exact pixel boundaries for this bin to prevent gaps
