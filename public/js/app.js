@@ -196,6 +196,9 @@ let spectroMaxFreq = store.getFloat("bn_spec_max_freq", SPECTRO_MAX_FREQ_DEFAULT
 // on recordings. The sliders go in steps of 5.
 let spectroMinDb = store.getFloat("bn_spec_min_db", -145);
 let spectroMaxDb = store.getFloat("bn_spec_max_db", -65);
+// A range saved upside down (before v0.4.16 the sliders saved where they were dragged, not the
+// value kept) colors all of the spectrogram: the defaults instead
+if (!(spectroMaxDb - spectroMinDb >= 10)) { spectroMinDb = -145; spectroMaxDb = -65; }
 let spectroDurationSec = store.getFloat("bn_spec_duration", SPECTRO_DEFAULT_DURATION_SEC);
 let spectroAxisTicks = store.getFloat("bn_spec_axis_ticks", 9); 
 let colormapName = store.get("bn_colormap", "viridis");
@@ -1021,11 +1024,13 @@ function initUIControls() {
   bindRange("minFreqRange", spectroMinFreq, (v) => {
     spectroMinFreq = Math.min(v, spectroMaxFreq - 100);
     drawSpectrogramAxis();
+    return spectroMinFreq;
   }, (v) => `${Math.round(v)} Hz`, "bn_spec_min_freq");
 
   bindRange("maxFreqRange", spectroMaxFreq, (v) => {
     spectroMaxFreq = Math.max(v, spectroMinFreq + 100);
     drawSpectrogramAxis();
+    return spectroMaxFreq;
   }, (v) => `${Math.round(v)} Hz`, "bn_spec_max_freq");
 
   bindRange("axisTicksRange", spectroAxisTicks, (v) => {
@@ -1035,10 +1040,12 @@ function initUIControls() {
 
   bindRange("minDbRange", spectroMinDb, (v) => {
     spectroMinDb = Math.min(v, spectroMaxDb - 10);
+    return spectroMinDb;
   }, (v) => `${v} dB`, "bn_spec_min_db");
 
   bindRange("maxDbRange", spectroMaxDb, (v) => {
     spectroMaxDb = Math.max(v, spectroMinDb + 10);
+    return spectroMaxDb;
   }, (v) => `${v} dB`, "bn_spec_max_db");
 
   // Dropdowns
@@ -1092,8 +1099,11 @@ function bindRange(id, initialValue, onChange, format, storageKey) {
   };
   setLabel(parseFloat(input.value));
   input.addEventListener("input", () => {
-    const val = parseFloat(input.value);
-    onChange(val, input);
+    // onChange may keep another value than the slider's (a minimum below its maximum): it
+    // returns it, and the slider, its label and the store show that one
+    const kept = onChange(parseFloat(input.value), input);
+    const val = typeof kept === "number" ? kept : parseFloat(input.value);
+    if (val !== parseFloat(input.value)) input.value = val;
     setLabel(val);
     if (storageKey) store.set(storageKey, val);
   });
