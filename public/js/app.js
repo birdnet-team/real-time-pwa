@@ -764,13 +764,19 @@ function resizeSpectrogramCanvas() {
   if (!spectroCanvas) return;
   const cssW = spectroCanvas.clientWidth || 600;
   const cssH = spectroCanvas.clientHeight || 220;
+  // A resize that keeps the canvas's size (a phone's toolbar coming and going) changes nothing
+  if (spectroCtx && cssW === spectroCanvas.width && cssH === spectroCanvas.height) return;
 
-  // Preserve existing content if possible
-  let snapshot = null;
-  if (spectroCtx) {
-    try {
-      snapshot = spectroCtx.getImageData(0, 0, spectroCanvas.width, spectroCanvas.height);
-    } catch (_) {}
+  // The picture so far, stretched to the new size: the canvas always shows the last
+  // spectroDurationSec seconds from minFreq to maxFreq, so it still sits where its time
+  // and frequency are, under BirdBox's boxes (before, a rotation left it at the old size
+  // in a corner, and the boxes over black)
+  let previous = null;
+  if (spectroCtx && spectroCanvas.width && spectroCanvas.height) {
+    previous = document.createElement("canvas");
+    previous.width = spectroCanvas.width;
+    previous.height = spectroCanvas.height;
+    previous.getContext("2d").drawImage(spectroCanvas, 0, 0);
   }
 
   spectroCanvas.width = cssW;
@@ -781,7 +787,7 @@ function resizeSpectrogramCanvas() {
   spectroCtx.fillStyle = "#000";
   spectroCtx.fillRect(0, 0, cssW, cssH);
 
-  if (snapshot) spectroCtx.putImageData(snapshot, 0, 0);
+  if (previous) spectroCtx.drawImage(previous, 0, 0, cssW, cssH);
 
   // Resize Axis Overlay (High DPI support)
   if (spectroAxisCanvas) {
@@ -822,25 +828,20 @@ function drawSpectrogramAxis() {
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
 
-  const numSteps = spectroAxisTicks;
+  // As many steps as the setting asks for, but labels at least LABEL_GAP px apart: a low
+  // spectrogram (a phone held sideways) gets fewer, which would overlap otherwise
+  const LABEL_GAP = 20;
+  const numSteps = Math.max(1, Math.min(spectroAxisTicks, Math.floor(h / LABEL_GAP)));
   const range = spectroMaxFreq - spectroMinFreq;
 
   for (let i = 0; i <= numSteps; i++) {
     const ratio = i / numSteps;
     const freq = spectroMinFreq + (range * ratio);
-    // Canvas Y is inverted (0 is top/high freq)
-    let y = h - (ratio * h);
-    
-    // Aesthetic tweak: inset edge ticks so they aren't on the absolute pixel edge
-    if (i === 0) y -= 5;          // Move bottom tick up
-    if (i === numSteps) y += 5;   // Move top tick down
-    
-    // Adjust text position to avoid clipping at edges
-    let textY = y;
-    if (i === 0) textY -= 5;
-    if (i === numSteps) textY += 5;
-
-    ctx.fillText(`${(freq/1000).toFixed(1)}k`, 32, textY);
+    // Canvas Y is inverted (0 is top/high freq); the edge ticks just inside the canvas
+    const y = Math.min(h - 1, Math.max(1, Math.round(h - (ratio * h))));
+    // The edge labels sit inside, above the bottom tick and below the top one; the others centred on theirs
+    ctx.textBaseline = i === 0 ? "bottom" : i === numSteps ? "top" : "middle";
+    ctx.fillText(`${(freq/1000).toFixed(1)}k`, 32, i === 0 ? y - 1 : i === numSteps ? y + 1 : y);
     
     // Tick mark
     ctx.fillStyle = "rgba(255,255,255,0.5)";
