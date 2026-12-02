@@ -379,7 +379,7 @@ function setStatusLine(el, key, text) {
 }
 
 function updateModelLines() {
-  setStatusLine(birdnetMainEl(), modelDownloads.birdnet === "error" ? "main_birdnet_error" : "main_birdnet_ready", downloadText("birdnet"));
+  setStatusLine(birdnetMainEl(), modelDownloads.birdnet === "error" ? "main_birdnet_error" : "main_birdnet_active", downloadText("birdnet"));
   renderGeoMain();
   updateBirdBoxDisplay(birdboxStatus);
 }

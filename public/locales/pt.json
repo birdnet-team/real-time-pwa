@@ -69,7 +69,7 @@
   "lbl_birdbox_gap_off": "desligado",
   "main_birdnet_loading": "BirdNET: a carregar…",
   "main_birdnet_download": "BirdNET: a carregar… {0} de {1} MB",
-  "main_birdnet_ready": "BirdNET pronto",
+  "main_birdnet_active": "BirdNET ativo",
   "main_birdnet_error": "BirdNET indisponível",
   "main_birdbox_off": "BirdBox inativo",
   "main_birdbox_active": "BirdBox ativo",
