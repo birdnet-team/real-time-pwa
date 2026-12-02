@@ -8,7 +8,7 @@
    1. CONFIGURATION & VERSIONING
    ========================================================================== */
 
-const APP_VERSION = "v0.4.16";   // Increment on app code changes
+const APP_VERSION = "v0.4.17";   // Increment on app code changes
 const ORT_VERSION = "1.30.0";    // onnxruntime-web, which runs the models (package.json)
 
 const APP_CACHE_NAME = `birdnet-app-${APP_VERSION}`;
@@ -231,6 +231,11 @@ async function purgeAllCaches() {
 }
 
 self.addEventListener("message", (event) => {
+  // The version shown at the bottom of every page
+  if (event.data && event.data.type === "GET_VERSION") {
+    event.ports[0]?.postMessage({ version: APP_VERSION });
+    return;
+  }
   if (event.data && event.data.type === "PURGE_CACHES") {
     purgeAllCaches().then(() => {
       event.source && event.source.postMessage({ type: "PURGE_DONE" });

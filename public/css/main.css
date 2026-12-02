@@ -93,6 +93,13 @@ body {
 /* Ensure bottom space for button */
 main { padding-bottom: 4.5rem; }
 
+/* The app's version, below everything (the record button floats above it) */
+.app-version {
+  color: #8a8f98;
+  font-size: 0.75rem;
+  padding: 0.25rem 0 0.5rem;
+}
+
 /* Live spectrogram canvas */
 .live-spectrogram-canvas {
   width: 100%;

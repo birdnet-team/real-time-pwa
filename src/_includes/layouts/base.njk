@@ -26,6 +26,8 @@
     {{ content | safe }}
   </main>
 
+  <footer class="app-version text-center small" id="appVersion" data-version="{{ app.version }}">Real Time PWA {{ app.version }}</footer>
+
   <script src="{{ '/vendor/bootstrap/bootstrap.bundle.min.js' | url }}"></script>
   <script src="{{ '/js/app.js' | url }}"></script>
   <script>
@@ -44,6 +46,19 @@
       window.addEventListener('load', () => {
         navigator.serviceWorker.register("{{ '/sw.js' | url }}").catch(console.error);
       });
+      // The scripts come from the service worker's cache: when its version is not this
+      // page's (an update that did not install), the line shows both
+      const controller = navigator.serviceWorker.controller;
+      const line = document.getElementById('appVersion');
+      if (controller && line) {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = ({ data }) => {
+          if (data?.version && data.version !== line.dataset.version) {
+            line.textContent = `Real Time PWA ${data.version} (page ${line.dataset.version})`;
+          }
+        };
+        controller.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+      }
     }
   </script>
 </body>
