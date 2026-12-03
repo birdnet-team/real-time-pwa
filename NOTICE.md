@@ -32,9 +32,9 @@ the models named below) are authoritative.
   contributors can be copied and reused under MIT terms in projects that do not use
   the BirdBox weights.
 
-Revisions of this repository before the switch to BirdNET+ V3.0 kept the BirdNET
-V2.4 models in `public/models/`. For their license, see
-[issue #4](https://github.com/birdnet-team/real-time-pwa/issues/4).
+Revisions of this repository before the switch to BirdNET+ V3.0 contained the
+BirdNET V2.4 models. They are no longer part of the app, and this notice does not
+cover them.
 
 ## License by path
 
