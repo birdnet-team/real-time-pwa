@@ -26,18 +26,36 @@
     {{ content | safe }}
   </main>
 
+  <footer class="app-version text-center small" id="appVersion"><span id="appVersionText">Real Time PWA {{ app.version }}</span><span id="appOffline" class="d-none"> · <span data-i18n="lbl_offline">offline</span></span></footer>
+
   <script src="{{ '/vendor/bootstrap/bootstrap.bundle.min.js' | url }}"></script>
   <script src="{{ '/js/app.js' | url }}"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      // An update installs a new service worker, which takes over at once (sw.js). Until
-      // then the old one served this visit, possibly the new page with the old scripts
-      // from its cache. Reload once, so everything comes from the same version; not
-      // while recording, and not when the first service worker is installed.
-      const hadController = !!navigator.serviceWorker.controller;
+      const page = "{{ app.version }}";
+      // A service worker's version; null when it does not say (before v0.4.17) or not in time
+      const versionOf = (worker, ms = 3000) => new Promise(resolve => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(null), ms);
+        channel.port1.onmessage = ({ data }) => { clearTimeout(timer); resolve(data?.version || null); };
+        worker.postMessage({ type: 'GET_VERSION' }, [channel.port2]);
+      });
+      // The service worker that served this visit's scripts, from its cache. When its
+      // version is not this page's (an update that has not installed), the line shows both.
+      const served = navigator.serviceWorker.controller ? versionOf(navigator.serviceWorker.controller) : null;
+      served?.then(version => {
+        const line = document.getElementById('appVersionText');
+        if (line && version && version !== page) line.textContent = `Real Time PWA ${version} (page ${page})`;
+      });
+      // An update installs a new service worker, which takes over at once (sw.js). When the
+      // one before served scripts of another version than this page (or does not say which),
+      // reload once, so everything comes from the same version. Not when the first service
+      // worker is installed, not when the same version is installed again (DevTools'
+      // "Update on reload" does that on every load), and not while recording.
       let reloading = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloading || document.querySelector('#recordButton.recording')) return;
+      navigator.serviceWorker.addEventListener('controllerchange', async () => {
+        if (!served || reloading || (await served) === page) return;
+        if (reloading || document.querySelector('#recordButton.recording')) return;
         reloading = true;
         location.reload();
       });
@@ -45,6 +63,33 @@
         navigator.serviceWorker.register("{{ '/sw.js' | url }}").catch(console.error);
       });
     }
+
+    // "offline" on the version line while the server cannot be reached: the page and the
+    // app then come from the cache, and an update cannot arrive. A HEAD request, which the
+    // service worker leaves to the network (it answers GET only). For development only
+    // (a phone testing through port forwarding): not on the deployed site.
+    (() => {
+      const mark = document.getElementById('appOffline');
+      if (!mark || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return;
+      let timer = 0;
+      const check = async () => {
+        clearTimeout(timer);
+        let offline = !navigator.onLine;
+        if (!offline) {
+          try {
+            await fetch(location.href, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+          } catch {
+            offline = true;
+          }
+        }
+        mark.classList.toggle('d-none', !offline);
+        if (offline) timer = setTimeout(check, 15000);   // gone again as soon as the server is back
+      };
+      check();
+      window.addEventListener('online', check);
+      window.addEventListener('offline', check);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    })();
   </script>
 </body>
 </html>

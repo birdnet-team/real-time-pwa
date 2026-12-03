@@ -23,7 +23,7 @@ jobs:
         # Large files do not belong in git: they stay in its history for good, even
         # once deleted. Checks every file any commit of the pull request adds or
         # changes, since a merge commit keeps them all; the largest file in the
-        # repository is 4 MB (V2.4 model shards).
+        # repository is under 1 MB.
         shell: bash   # with pipefail: a failing git command fails the check
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -39,18 +39,28 @@ jobs:
                 END { exit found }'
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 22: node --check recognizes the ES modules in public/js/birdbox/ and public/js/birdnet/
+          node-version: 22
           cache: npm
       - run: npm ci
       - name: Check JavaScript syntax
         run: |
-          for f in public/js/*.js public/sw.js; do
+          for f in public/js/*.js public/js/birdbox/*.js public/js/birdnet/*.js public/sw.js scripts/*.mjs; do
             echo "node --check $f"
             node --check "$f"
           done
+      - uses: actions/cache@v4
+        with:
+          path: _models
+          key: birdbox-models-${{ hashFiles('scripts/fetch-models.mjs') }}
       - run: npm run build
+      # The detection's post-processing, and BirdBox's live stream against a whole-file run (needs the models the build fetched)
+      - run: npm test
       - name: Check build output
-        run: test -f _site/index.html && test -f _site/sw.js
+        run: |
+          test -f _site/index.html && test -f _site/sw.js
+          test -f _site/models/manifest.json && test -f _site/vendor/onnxruntime-web/ort.wasm.min.mjs
+          node -e 'const m = require("./_site/models/manifest.json"); for (const k of ["v3", "geo", "birdbox"]) if (!m[k]?.model?.sha256) throw new Error(`manifest: no ${k} model`)'
       - name: Check translations, offline files and APP_VERSION
         # scripts/check-site.mjs: what the pages use is translated in every language,
         # everything the app loads is on the service worker's precache list, and a

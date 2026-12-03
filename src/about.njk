@@ -20,7 +20,7 @@ permalink: "/about/"
         
         <h2 class="h3 fw-bold mb-3" data-i18n="about_demo_title">What is this demo?</h2>
         <p data-i18n="about_demo_p1">
-          <strong>Real Time PWA</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. Unlike the official BirdNET app which runs natively on Android/iOS, this version runs inside Chrome, Safari, or Firefox using <strong>TensorFlow.js</strong>.
+          <strong>Real Time PWA</strong> is an experimental Progressive Web App (PWA) that demonstrates the capabilities of modern web browsers to run sophisticated machine learning models. It runs <strong>BirdNET+ V3.0</strong>, with the same models as the BirdNET Live app for Android, iOS and Windows, inside Chrome, Safari, or Firefox using <strong>ONNX Runtime Web</strong>.
         </p>
         <p data-i18n="about_demo_p2">
           This means you can identify birds on your laptop, tablet, or phone without installing an app store application, and—crucially—<strong>without sending any audio data to a server</strong>.
@@ -33,7 +33,7 @@ permalink: "/about/"
           BirdNET is a research platform developed jointly by the <strong>K. Lisa Yang Center for Conservation Bioacoustics</strong> at the Cornell Lab of Ornithology and the <strong>Chemnitz University of Technology</strong>.
         </p>
         <p data-i18n="about_birdnet_p2">
-          The project uses artificial neural networks to train computers to identify more than 6,000 of the most common bird species worldwide. It is one of the most advanced tools for acoustic monitoring of birds.
+          The project uses artificial neural networks to identify animals by their sounds. The current model, <strong>BirdNET+ V3.0</strong>, recognizes 11,709 species, most of them birds, but also insects, amphibians and mammals, plus 16 non-animal sounds such as sirens or chainsaws. This app uses the build of the BirdNET Live app, with the 10,048 species its location model covers. BirdNET is one of the most advanced tools for acoustic monitoring of birds.
         </p>
         <a href="https://birdnet.cornell.edu/" target="_blank" class="btn btn-outline-primary mt-2">
           <span data-i18n="about_btn_official">Visit Official BirdNET Website</span> <i class="bi bi-box-arrow-up-right ms-1"></i>
@@ -49,7 +49,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step1_title">Audio Capture</h5>
-              <p class="text-muted mb-0" data-i18n="about_step1_desc">Your browser's Web Audio API captures sound from your microphone and resamples it to 48,000 Hz.</p>
+              <p class="text-muted mb-0" data-i18n="about_step1_desc">Your browser's Web Audio API captures sound from your microphone and converts it to the 32,000 Hz that BirdNET+ V3.0 expects.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -58,7 +58,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step2_title">Spectrogram Generation</h5>
-              <p class="text-muted mb-0" data-i18n="about_step2_desc">The audio is sliced into 3-second chunks. These chunks are converted into <strong>Mel Spectrograms</strong>—visual representations of sound that show frequency intensity over time.</p>
+              <p class="text-muted mb-0" data-i18n="about_step2_desc">Once per second (adjustable), the last 3 seconds of audio are analyzed. The model first turns them into a <strong>spectrogram</strong>—a visual representation of sound that shows frequency intensity over time.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -67,7 +67,7 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step3_title">Neural Network Inference</h5>
-              <p class="text-muted mb-0" data-i18n="about_step3_desc">The spectrogram image is fed into a Convolutional Neural Network (CNN). This model has learned to "see" bird calls in these images, distinguishing them from noise and other animals.</p>
+              <p class="text-muted mb-0" data-i18n="about_step3_desc">The spectrogram is fed into the neural network of BirdNET+ V3.0. It has learned to recognize the calls and songs of birds and other animals, and to tell them apart from noise.</p>
             </div>
           </div>
           <div class="d-flex gap-3">
@@ -76,8 +76,32 @@ permalink: "/about/"
             </div>
             <div>
               <h5 class="fw-semibold" data-i18n="about_step4_title">Post-Processing</h5>
-              <p class="text-muted mb-0" data-i18n="about_step4_desc">The model outputs probability scores for thousands of species. We apply a <strong>confidence threshold</strong> (e.g., 25%) and optionally a <strong>location filter</strong> to hide birds that are unlikely to be found in your area.</p>
+              <p class="text-muted mb-0" data-i18n="about_step4_desc">The model outputs a score for each of its 10,064 classes. The scores of the last few seconds are combined, and a species is shown once it reaches the <strong>confidence threshold</strong> (35% by default). An optional <strong>location filter</strong> (BirdNET+ Geomodel V4.0) asks more of species that are unlikely in your area at this time of year.</p>
             </div>
+          </div>
+        </div>
+
+        <hr class="my-5">
+
+        <!-- The models and how to cite them. Update the versions and citations with
+             the pinned models in scripts/fetch-models.mjs. -->
+        <h2 class="h3 fw-bold mb-3" data-i18n="about_models_title">Models and How to Cite Them</h2>
+        <p data-i18n="about_models_intro">This app runs three models. If you use it in your work, please cite them:</p>
+        <div class="d-flex flex-column gap-4">
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdNET+ V3.0 <span class="text-muted fw-normal">· v3.0.1</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_birdnet_desc">The audio model, which identifies the species: the build of the BirdNET Live app (Global 10K, FP16).</p>
+            <p class="about-citation small mb-0">Lasseck, M., Eibl, M., Klinck, H., &amp; Kahl, S. (2026). <em>BirdNET+ V3.0 model files</em> (Version 3.0.1) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.24362980" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.24362980</a></p>
+          </div>
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdNET+ Geomodel <span class="text-muted fw-normal">· v4.0</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_geo_desc">The location model, which scores how often each species is encountered at your location and time of year (Global 17K, INT8), from its own release:</p>
+            <p class="about-citation small mb-0">Kahl, S., Mauermann, M., Lasseck, M., Wood, C., &amp; Klinck, H. (2026). <em>BirdNET Geomodel</em> (Version 4.0) [Computer software]. <a href="https://github.com/birdnet-team/geomodel" target="_blank" rel="noopener">https://github.com/birdnet-team/geomodel</a></p>
+          </div>
+          <div>
+            <h3 class="h5 fw-semibold mb-1">BirdBox Just-Bird <span class="text-muted fw-normal">· v2.2.0</span></h3>
+            <p class="text-muted mb-2" data-i18n="about_model_birdbox_desc">Optional: draws boxes around bird sounds in the spectrogram, which BirdNET then names.</p>
+            <p class="about-citation small mb-0">Schlosser, E., Kahl, S., &amp; Eibl, M. (2026). <em>BirdBox</em> (Version 2.2.0) [Computer software]. <a href="https://github.com/birdnet-team/BirdBox" target="_blank" rel="noopener">https://github.com/birdnet-team/BirdBox</a></p>
           </div>
         </div>
 
@@ -108,11 +132,33 @@ permalink: "/about/"
         <div class="card bg-light border-0 mb-4">
           <div class="card-body p-4">
             <h2 class="h5 fw-bold mb-4" data-i18n="about_github_title">Real Time PWA on GitHub</h2>
-            <p class="text-muted mb-4" data-i18n="about_github_desc">
+            <p class="text-muted mb-3" data-i18n="about_github_desc">
               The source code for Real Time PWA is available on GitHub. Feel free to inspect the code, report issues, or contribute improvements!
             </p>
+            <p class="text-muted small mb-4" data-i18n="about_github_license">Real Time PWA's code is licensed under the MIT License. The models keep their own licenses: BirdNET+ V3.0 and the geomodel the Apache License 2.0, with an acceptable use policy, and BirdBox the AGPL-3.0, which the app as a whole is subject to. Details: <a href="https://github.com/birdnet-team/real-time-pwa/blob/main/NOTICE.md" target="_blank" rel="noopener">NOTICE.md</a>.</p>
             <a href="https://github.com/birdnet-team/real-time-pwa" target="_blank" class="btn btn-primary">
               <span data-i18n="about_btn_repo">View Repository</span> <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+          </div>
+        </div>
+        <div class="card bg-light border-0 mb-4">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-4" data-i18n="about_related_title">Related Projects</h2>
+            <p class="text-muted mb-2" data-i18n="about_related_live">BirdNET Live, the BirdNET app for Android, iOS and Windows, whose models and detection this app uses:</p>
+            <a href="https://github.com/birdnet-team/birdnet-live-app" target="_blank" rel="noopener" class="btn btn-outline-primary mb-4">
+              BirdNET Live <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+            <p class="text-muted mb-2" data-i18n="about_related_analyzer">BirdNET-Analyzer, the main BirdNET tool for analyzing recordings on Linux, Windows and macOS:</p>
+            <a href="https://github.com/birdnet-team/BirdNET-Analyzer" target="_blank" rel="noopener" class="btn btn-outline-primary mb-4">
+              BirdNET-Analyzer <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+            <p class="text-muted mb-2" data-i18n="about_related_geomodel">BirdNET+ Geomodel, which predicts the species likely at a location and time of year, to filter detections:</p>
+            <a href="https://github.com/birdnet-team/geomodel" target="_blank" rel="noopener" class="btn btn-outline-primary mb-4">
+              BirdNET+ Geomodel <i class="bi bi-box-arrow-up-right ms-1"></i>
+            </a>
+            <p class="text-muted mb-2" data-i18n="about_related_birdbox">BirdBox, which detects bird sounds as boxes in spectrograms:</p>
+            <a href="https://github.com/birdnet-team/BirdBox" target="_blank" rel="noopener" class="btn btn-outline-primary">
+              BirdBox <i class="bi bi-box-arrow-up-right ms-1"></i>
             </a>
           </div>
         </div>

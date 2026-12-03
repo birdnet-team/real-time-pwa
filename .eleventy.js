@@ -21,9 +21,18 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({
     "node_modules/d3/dist/d3.min.js": "vendor/d3/d3.min.js",
   });
-  eleventyConfig.addPassthroughCopy({
-    "node_modules/@tensorflow/tfjs/dist/tf.min.js": "js/tfjs-4.14.0.min.js",
-  });
+
+  // Self-hosted ONNX Runtime Web (MIT), WASM backend only: runs BirdNET V3.0, its geomodel and BirdBox
+  for (const file of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
+    eleventyConfig.addPassthroughCopy({
+      [`node_modules/onnxruntime-web/dist/${file}`]: `vendor/onnxruntime-web/${file}`,
+    });
+  }
+
+  // BirdNET V3.0, its geomodel and BirdBox, fetched and verified by scripts/fetch-models.mjs (npm run fetch-models)
+  eleventyConfig.addPassthroughCopy({ "_models/dist": "models" });
+  // BirdBox's weights are AGPL-3.0: its license text goes with them (NOTICE.md)
+  eleventyConfig.addPassthroughCopy({ "LICENSE-AGPL-3.0": "models/birdbox/LICENSE-AGPL-3.0" });
 
   return {
     pathPrefix: "/real-time-pwa/",
