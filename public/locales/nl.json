@@ -117,6 +117,8 @@
   "msg_explore_no_species": "Geen soorten gevonden met waarschijnlijkheid ≥ {0}%.",
   "msg_explore_lower_threshold": "Probeer de drempelwaarde te verlagen.",
   "lbl_geo_score": "Geo-score: {0}%",
+  "lbl_photo_credit": "Foto: {0}",
+  "lbl_public_domain": "Publiek domein",
   "sec_geomodel": "Geomodel",
   "lbl_occurrence_threshold": "Voorkomensdrempel",
   "msg_occurrence_hint_pre": "Toon soorten met ≥ ",

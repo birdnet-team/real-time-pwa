@@ -206,3 +206,9 @@ body.drawer-open .record-btn {
 
 /* About: a model's citation, set off like a reference */
 .about-citation { border-left: 3px solid var(--bs-border-color); padding-left: 0.75rem; overflow-wrap: anywhere; }
+
+/* Live and Explore: the species photo's credit, under the card's text */
+/* At most two lines: a long name is cut at the end of the second (the full credit is its title) */
+.photo-credit { font-size: 0.7rem; margin-top: 0.35rem; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.photo-credit a { color: inherit; }

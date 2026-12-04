@@ -117,6 +117,8 @@
   "msg_explore_no_species": "Nenhuma espécie encontrada com probabilidade ≥ {0}%.",
   "msg_explore_lower_threshold": "Tente baixar o limiar.",
   "lbl_geo_score": "Pontuação geo: {0}%",
+  "lbl_photo_credit": "Foto: {0}",
+  "lbl_public_domain": "Domínio público",
   "sec_geomodel": "Geomodelo",
   "lbl_occurrence_threshold": "Limiar de Ocorrência",
   "msg_occurrence_hint_pre": "Mostrar espécies com probabilidade ≥ ",

@@ -117,6 +117,8 @@
   "msg_explore_no_species": "Виды с вероятностью ≥ {0}% не найдены.",
   "msg_explore_lower_threshold": "Попробуйте снизить порог.",
   "lbl_geo_score": "Гео-оценка: {0}%",
+  "lbl_photo_credit": "Фото: {0}",
+  "lbl_public_domain": "Общественное достояние",
   "sec_geomodel": "Геомодель",
   "lbl_occurrence_threshold": "Порог встречаемости",
   "msg_occurrence_hint_pre": "Показывать виды с вероятностью ≥ ",

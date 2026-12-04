@@ -23,7 +23,12 @@ class Catalog {
     if (!this.ready) {
       this.ready = (async () => {
         const manifest = await getManifest();
-        const table = await fetchJson(manifest.v3.labels);
+        // The photo credits are not needed to detect: without them, photos go uncredited
+        const [table, credits] = await Promise.all([
+          fetchJson(manifest.v3.labels),
+          manifest.v3.credits ? fetchJson(manifest.v3.credits).catch(() => null) : null,
+        ]);
+        this.credits = credits;
         this.manifest = manifest;
         this.classes = table.classes;
         this.aves = table.classes.indexOf('Aves');
@@ -58,6 +63,12 @@ class Catalog {
   }
 
   name(i) { return this.names[i]; }
+
+  /** The credit of the species photo: { author, license, source }, or null. */
+  credit(i) {
+    const c = this.credits?.[i];
+    return c ? { author: c[0], license: c[1], source: c[2] } : null;
+  }
 }
 
 export const catalog = new Catalog();
