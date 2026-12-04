@@ -177,6 +177,7 @@ class Detector {
       commonName: catalog.en[index],
       commonNameI18n: catalog.name(index),
       isSound: catalog.cls[index] === catalog.classes.indexOf('Sound'),
+      photoCredit: catalog.credit(index),
       ...extra,
     };
   }

@@ -17,6 +17,8 @@
  * Derived files:
  *   v3/labels.json        species table for the V3.0 audio model
  *   v3/names/<lang>.json  localized common names, aligned with labels.json
+ *   v3/credits.json       the species photos' credits (author, license, source), aligned
+ *                         with labels.json
  *   geo/<model>.onnx      the geomodel, unchanged
  *   geo/index.json        for each geomodel output, the audio model's label index (-1:
  *                         a species the audio model does not have)
@@ -493,6 +495,14 @@ async function main() {
     writeIfChanged(join(DIST, 'v3', 'names', `${lang}.json`), JSON.stringify(list));
     names[lang] = { coverage: +(found / labels.length).toFixed(3) };
   }
+  // Photo credits, by label: [author, license, source], or null for a label without a
+  // photo. The app shows the taxonomy's image proxy's photo of each species, the one this
+  // taxonomy credits (BirdNET Live shows the same photos with the same credits).
+  const credits = labels.map(l => {
+    const t = taxon.get(l.birdnet_id);
+    return t?.image_url ? [t.image_author || '', t.image_license || '', t.image_source || ''] : null;
+  });
+  writeIfChanged(join(DIST, 'v3', 'credits.json'), JSON.stringify(credits));
 
   // --- Geomodel: which species to expect where and when ----------------------
   // Its outputs follow its own label list, matched to the audio model's by BirdNET ID.
@@ -539,6 +549,7 @@ async function main() {
       model: entry(`v3/${V3_MODEL}`),
       labels: entry('v3/labels.json'),
       names: Object.fromEntries(Object.entries(names).map(([lang, info]) => [lang, { ...entry(`v3/names/${lang}.json`), ...info }])),
+      credits: entry('v3/credits.json'),
       input: 'input',
       output: 'predictions',
     },

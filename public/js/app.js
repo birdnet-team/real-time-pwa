@@ -19,6 +19,58 @@ const speciesImageUrl = (scientificName) =>
 // Absolute path, so the placeholder also resolves on sub-pages like /explore/
 const PLACEHOLDER_IMAGE_URL = (window.PATH_PREFIX || "/") + "img/dummy.webp";
 
+const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * A species photo's license, as the taxonomy names it ("cc-by-nc", "cc-by-sa-3.0-au",
+ * "cc0", "pd", "gfdl-1.2", "© Macaulay Library"): its short name, and the license's page
+ * where there is one. Codes without a version are iNaturalist's, whose licenses are 4.0.
+ */
+function photoLicense(code) {
+  const c = (code || "").toLowerCase();
+  const cc = c.match(/^cc-(by(?:-nc)?(?:-sa|-nd)?)(?:-(\d\.\d)(?:-([a-z]{2}))?)?$/);
+  if (cc) {
+    const [, kind, version, region] = cc;
+    return {
+      name: `CC ${kind.toUpperCase()}${version ? ` ${version}` : ""}${region ? ` ${region.toUpperCase()}` : ""}`,
+      url: `https://creativecommons.org/licenses/${kind}/${version || "4.0"}/${region ? `${region}/` : ""}`,
+    };
+  }
+  if (c === "cc0") return { name: "CC0", url: "https://creativecommons.org/publicdomain/zero/1.0/" };
+  if (c === "pd") return { name: t("lbl_public_domain") || "Public domain" };
+  const gfdl = c.match(/^gfdl(?:-(\d\.\d))?$/);
+  if (gfdl) return { name: `GFDL${gfdl[1] ? ` ${gfdl[1]}` : ""}`, url: `https://www.gnu.org/licenses/fdl-${gfdl[1] || "1.3"}.html` };
+  return { name: code || "" };
+}
+
+/**
+ * The credit line under a species photo: author, license and source, as the taxonomy
+ * gives them (BirdNET Live shows the same). Empty without a credit.
+ */
+function photoCreditHtml(credit) {
+  if (!credit) return "";
+  const link = (text, url) => url
+    ? `<a href="${url}" target="_blank" rel="noopener" class="link-secondary">${escapeHtml(text)}</a>`
+    : escapeHtml(text);
+  // A function as replacement: a "$" in a name stays as it is
+  const label = (text) => (t("lbl_photo_credit") || "Photo: {0}").replace("{0}", () => text);
+  const line = (html, plain) => `<div class="photo-credit text-muted" title="${escapeHtml(label(plain))}">${label(html)}</div>`;
+  // Macaulay Library, as it credits its photos: "© photographer / Macaulay Library",
+  // linked to the photo's page
+  const ml = (credit.source || "").match(/^Macaulay Library (ML(\d+))$/);
+  if (ml) {
+    const text = `© ${credit.author ? `${credit.author} / ` : ""}Macaulay Library`;
+    return line(link(text, `https://macaulaylibrary.org/asset/${ml[2]}`), `${text} (${ml[1]})`);
+  }
+  const license = photoLicense(credit.license);
+  const parts = [credit.author && escapeHtml(credit.author), license.name && link(license.name, license.url), credit.source && escapeHtml(credit.source)].filter(Boolean);
+  if (!parts.length) return "";
+  return line(parts.join(" · "), [credit.author, license.name, credit.source].filter(Boolean).join(" · "));
+}
+
+// A photo that fails to load is replaced by the placeholder, and its credit goes
+const PHOTO_ONERROR = `this.onerror=null; this.src='${PLACEHOLDER_IMAGE_URL}'; this.closest('.card')?.querySelector('.photo-credit')?.remove();`;
+
 // Spectrogram settings
 const SPECTRO_FFT_SIZE = 2048;
 const SPECTRO_DEFAULT_DURATION_SEC = 20;
@@ -1317,13 +1369,13 @@ function renderDetections(pooled) {
         <div class="card h-100 border-0 shadow-sm overflow-hidden">
           <div class="d-flex h-100">
             <div class="flex-shrink-0 position-relative" style="width: 90px; background-color: #f8f9fa;">
-              <img src="${imgUrl}" 
+              <img src="${imgUrl}"
                    alt="${commonName}"
                    loading="lazy"
                    style="width: 100%; height: 100%; object-fit: cover;"
-                   onerror="this.onerror=null; this.src='${PLACEHOLDER_IMAGE_URL}';">
+                   onerror="${PHOTO_ONERROR}">
             </div>
-            <div class="card-body py-2 px-3 flex-grow-1">
+            <div class="card-body py-2 px-3 flex-grow-1" style="min-width: 0;">
               <div class="d-flex justify-content-between align-items-start mb-1">
                 <h6 class="card-title mb-0 fw-bold text-primary text-truncate me-2" style="min-width: 0; font-size: 0.95rem;" title="${commonName}">${commonName}</h6>
                 <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-10 flex-shrink-0">
@@ -1334,6 +1386,7 @@ function renderDetections(pooled) {
               <div class="small text-muted border-top pt-2 mt-1 geo-info">
                 ${geoInfo ? `<i class="bi bi-geo-alt me-1"></i>${geoInfo}` : ""}
               </div>
+              ${photoCreditHtml(p.photoCredit)}
             </div>
           </div>
         </div>
@@ -1420,13 +1473,13 @@ function renderExploreList(list) {
       <div class="card h-100 border-0 shadow-sm overflow-hidden">
         <div class="d-flex h-100">
           <div class="flex-shrink-0 position-relative" style="width: 90px; background-color: #f8f9fa;">
-            <img src="${imgUrl}" 
+            <img src="${imgUrl}"
                  alt="${common}"
                  loading="lazy"
                  style="width: 100%; height: 100%; object-fit: cover;"
-                 onerror="this.onerror=null; this.src='${PLACEHOLDER_IMAGE_URL}';">
+                 onerror="${PHOTO_ONERROR}">
           </div>
-          <div class="card-body py-2 px-3 flex-grow-1">
+          <div class="card-body py-2 px-3 flex-grow-1" style="min-width: 0;">
             <div class="d-flex justify-content-between align-items-start mb-1">
               <div class="overflow-hidden me-2">
                 <h6 class="card-title mb-0 fw-bold text-dark text-truncate" style="font-size: 0.95rem;" title="${common}">${common}</h6>
@@ -1441,6 +1494,7 @@ function renderExploreList(list) {
                 <div class="progress-bar bg-success" role="progressbar" style="width: ${scorePct}%" aria-valuenow="${scorePct}" aria-valuemin="0" aria-valuemax="100"></div>
               </div>
             </div>
+            ${photoCreditHtml(bird.photoCredit)}
           </div>
         </div>
       </div>
