@@ -126,9 +126,12 @@ test('Live, BirdBox, Explore and offline in Chromium', { timeout: 10 * 60_000 },
 
   await t.test('BirdBox names a box after it', async t2 => {
     if (!(await page.locator('#birdboxToggle').count())) { t2.skip('no BirdBox in this version'); return; }
-    await page.click('#settingsToggle');
-    await page.click('label[for="birdboxToggle"]');
-    await page.click('#settingsClose');
+    // On by default since v0.4.31: switch it on only in a version where it starts off
+    if (!(await page.isChecked('#birdboxToggle'))) {
+      await page.click('#settingsToggle');
+      await page.click('label[for="birdboxToggle"]');
+      await page.click('#settingsClose');
+    }
     // The boxes are drawn on a canvas: ask BirdBox whether it named one (the recording
     // has no other bird, so a named box is the chaffinch)
     await page.waitForFunction(() => {
