@@ -68,27 +68,6 @@ body {
   background-color: #dc3545;
   border-color: #dc3545;
 }
-/* While listening, a ring pulses around the button: 0.75rem at its widest, fading out
-   as it grows. It used to be an animated box-shadow, which the button's shadow-sm
-   (!important) hid, while the browser still worked out its styles and repainted on
-   every frame. Now it is a layer behind the button's text, in the button's own color
-   (so where it overlaps the button, nothing shows), that only scales and fades, which
-   the browser animates without the page: from the button's size (--pulse-sx and
-   --pulse-sy, which app.js keeps for the button's current size) to 0.75rem around it. */
-.record-btn.recording::after {
-  content: "";
-  position: absolute;
-  inset: calc(-0.75rem - var(--bs-btn-border-width, 1px));
-  border-radius: 999px;
-  background-color: inherit;
-  z-index: -1;
-  pointer-events: none;
-  opacity: 0;
-  animation: pulse 1.4s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .record-btn.recording::after { animation: none; }
-}
 .record-btn.recording:hover,
 .record-btn.recording:focus {
   background-color: #bb2d3b;
@@ -103,11 +82,6 @@ body {
   opacity: 0.65;
   cursor: not-allowed;
   pointer-events: none;
-}
-
-@keyframes pulse {
-  0%,100% { transform: scale(var(--pulse-sx, 1), var(--pulse-sy, 1)); opacity: 0.55; }
-  50% { transform: none; opacity: 0; }
 }
 
 /* Ensure bottom space for button */
