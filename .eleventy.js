@@ -18,9 +18,6 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({
     "node_modules/bootstrap-icons/font/fonts": "vendor/bootstrap-icons/fonts",
   });
-  eleventyConfig.addPassthroughCopy({
-    "node_modules/d3/dist/d3.min.js": "vendor/d3/d3.min.js",
-  });
 
   // Self-hosted ONNX Runtime Web (MIT), WASM backend only: runs BirdNET V3.0, its geomodel and BirdBox
   for (const file of ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {

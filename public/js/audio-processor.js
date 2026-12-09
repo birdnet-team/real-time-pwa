@@ -25,9 +25,11 @@ class AudioProcessor extends AudioWorkletProcessor {
             for (let i = 0; i < channelData.length; i++) {
                 this._buffer[this._index++] = channelData[i];
 
-                // When buffer is full, flush to main thread
+                // When buffer is full, hand it to the main thread (transferred, not
+                // copied, as in the BirdNET website's recorder worklet) and start a new one
                 if (this._index >= this.bufferSize) {
-                    this.port.postMessage(this._buffer);
+                    this.port.postMessage(this._buffer, [this._buffer.buffer]);
+                    this._buffer = new Float32Array(this.bufferSize);
                     this._index = 0;
                 }
             }
