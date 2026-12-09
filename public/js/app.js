@@ -528,19 +528,6 @@ function setupRecordButton() {
   
   // Initially disable until model loads
   btn.disabled = true;
-
-  // The pulse while listening (main.css) starts at the button's size and grows to
-  // 0.75rem around it: the scale it starts at, for the button's size now (its label,
-  // Start or Stop in the app's language, sets its width)
-  if (window.ResizeObserver) {
-    new ResizeObserver(() => {
-      const w = btn.offsetWidth, h = btn.offsetHeight;
-      if (!w || !h) return;
-      const grow = 1.5 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-      btn.style.setProperty("--pulse-sx", (w / (w + grow)).toFixed(4));
-      btn.style.setProperty("--pulse-sy", (h / (h + grow)).toFixed(4));
-    }).observe(btn, { box: "border-box" });
-  }
   
   btn.addEventListener("click", async () => {
     if (!isListening) {
@@ -825,6 +812,12 @@ function initSpectrogramCanvas() {
   }
   
   resizeSpectrogramCanvas();
+  // Whenever the canvas's size changes, not only with the window's: its height is 35vh,
+  // which a phone's browser can change (its toolbar coming and going) without a resize
+  // event, or before the page has its new layout. The picture, the frequency axis and
+  // BirdBox's boxes (spectrogramView) all take their size from here; when they missed a
+  // change, the axis and the boxes went on below a shorter spectrogram
+  if (window.ResizeObserver) new ResizeObserver(() => resizeSpectrogramCanvas()).observe(spectroCanvas);
   window.addEventListener("resize", resizeSpectrogramCanvas);
 }
 
