@@ -16,12 +16,12 @@
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.0",
+    "d3": "^7.9.0",
     "playwright": "1.48.2"
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.1",
-    "d3": "^7.9.0",
     "onnxruntime-web": "1.30.0"
   }
 }

@@ -122,6 +122,8 @@ let spectroAnimationId = null;
 let analyser;
 let dataArray; // Float32 array for dB values
 let bufferLength;
+let spectroRows = null;  // { key, bin }: the frequency bin each pixel row of the spectrogram shows (-1: none)
+let spectroColumns = null;  // ImageData of the columns drawn last, reused while their number stays
 let spectroColumnSeconds = 0;
 let lastSpectroColumnTime = 0;
 
@@ -255,7 +257,7 @@ if (!(spectroMaxDb - spectroMinDb >= 10)) { spectroMinDb = -145; spectroMaxDb = 
 let spectroDurationSec = store.getFloat("bn_spec_duration", SPECTRO_DEFAULT_DURATION_SEC);
 let spectroAxisTicks = store.getFloat("bn_spec_axis_ticks", 9); 
 let colormapName = store.get("bn_colormap", "viridis");
-let colormapFn = d3.interpolateViridis; // Updated in init
+let colormapLut = SPECTRO_COLORMAPS.viridis; // 256 RGB colors (colormaps.js); updated in init
 
 // Model & Detection
 let currentLabelLang = mapBrowserLangToLabelLang(store.get("bn_lang", navigator.language));
@@ -352,6 +354,7 @@ function initDetector(isLive) {
     d.setRate(inferenceRate);
     d.setGeoFilter(geoEnabled);
     d.onResult = onDetections;
+    d.onAudio = (pcm) => { if (birdboxEnabled) birdBox()?.push(pcm); };
     d.onRateLowered = (rate) => {
       // As BirdNET Live does: the setting follows what the device can sustain
       inferenceRate = rate;
@@ -760,8 +763,8 @@ async function setupAudioGraph(source, stale) {
       const input = event.data;
       lastAudioAt = performance.now();
       audioRestarts = 0;
+      // BirdBox gets the detection's 32 kHz audio (onAudio, set in initDetector)
       detector()?.push(input);
-      if (birdboxEnabled) birdBox()?.push(input);
     };
 
     // Connect Gain -> Worklet -> Destination
@@ -771,7 +774,7 @@ async function setupAudioGraph(source, stale) {
 
     // BirdNET and BirdBox get the same audio (after gain and rumble filter)
     detector()?.start(audioContext.sampleRate);
-    if (birdboxEnabled) birdBox()?.start(audioContext.sampleRate);
+    if (birdboxEnabled) startBirdBox();
 
   } catch (err) {
     if (stale()) return false;
@@ -834,8 +837,9 @@ function resizeSpectrogramCanvas() {
   spectroCanvas.width = cssW;
   spectroCanvas.height = cssH;
 
-  // Optimize for frequent readback (resizing)
-  spectroCtx = spectroCanvas.getContext("2d", { willReadFrequently: true });
+  // Nothing reads its pixels back (a resize copies them with drawImage): the browser may
+  // keep it on the GPU
+  spectroCtx = spectroCanvas.getContext("2d");
   spectroCtx.fillStyle = "#000";
   spectroCtx.fillRect(0, 0, cssW, cssH);
 
@@ -936,21 +940,31 @@ function stopSpectrogram() {
 }
 
 function updateColormap(name) {
-  switch (name) {
-    case "inferno": colormapFn = d3.interpolateInferno; break;
-    case "plasma": colormapFn = d3.interpolatePlasma; break;
-    case "viridis": colormapFn = d3.interpolateViridis; break;
-    case "turbo": colormapFn = d3.interpolateTurbo; break;
-    case "cubehelix": colormapFn = d3.interpolateCubehelixDefault; break;
-    default: colormapFn = d3.interpolateMagma; break;
+  colormapLut = SPECTRO_COLORMAPS[name] || SPECTRO_COLORMAPS.magma;
+}
+
+/**
+ * The frequency bin each pixel row shows, from startBin to endBin, for a canvas h pixels
+ * high: bin i covers its rows from the top edge down (rounded outwards, so no row is left
+ * out), and where two bins share a row, the higher one (drawn last before) shows.
+ */
+function spectrogramRows(h, startBin, endBin) {
+  const key = `${h}:${startBin}:${endBin}`;
+  if (spectroRows?.key === key) return spectroRows.bin;
+  const bin = new Int32Array(h).fill(-1), binCount = endBin - startBin + 1;
+  for (let i = startBin; i <= endBin; i++) {
+    const relIndex = i - startBin;
+    const yTop = Math.floor(h * (1 - (relIndex + 1) / binCount));
+    const yBottom = Math.ceil(h * (1 - relIndex / binCount));
+    for (let y = Math.max(0, yTop); y < Math.min(h, yBottom); y++) bin[y] = i;
   }
+  spectroRows = { key, bin };
+  return bin;
 }
 
 function drawSpectrogram() {
   spectroAnimationId = requestAnimationFrame(drawSpectrogram);
   if (!analyser || !audioContext) return;
-
-  analyser.getFloatFrequencyData(dataArray);
 
   const w = spectroCanvas.width;
   const h = spectroCanvas.height;
@@ -966,6 +980,8 @@ function drawSpectrogram() {
   columnsNeeded = Math.min(columnsNeeded, w - 1);
   lastSpectroColumnTime += columnsNeeded * spectroColumnSeconds;
 
+  analyser.getFloatFrequencyData(dataArray);
+
   // Shift canvas left
   spectroCtx.drawImage(
     spectroCanvas,
@@ -977,42 +993,29 @@ function drawSpectrogram() {
   const nyquist = SAMPLE_RATE / 2;
   const startBin = Math.max(0, Math.floor((spectroMinFreq / nyquist) * bufferLength));
   const endBin = Math.min(bufferLength - 1, Math.floor((spectroMaxFreq / nyquist) * bufferLength));
-  const binCount = endBin - startBin + 1;
+  const rowBin = spectrogramRows(h, startBin, endBin);
 
-  // Draw new columns
-  for (let c = 0; c < columnsNeeded; c++) {
-    const x = w - columnsNeeded + c;
-    
-    // Clear column
-    spectroCtx.fillStyle = "#000";
-    spectroCtx.fillRect(x, 0, 1, h);
-
-    // Draw frequency bins
-    for (let i = startBin; i <= endBin; i++) {
-      const db = dataArray[i];
-      
-      // Normalize dB to 0..1 range
-      let norm = (db - spectroMinDb) / (spectroMaxDb - spectroMinDb);
-      norm = Math.max(0, Math.min(1, norm));
-      // Linear, as in BirdNET Live
-
-      // Map to Y pixels (flip Y so low freq is at bottom)
-      // Calculate exact pixel boundaries for this bin to prevent gaps
-      const relIndex = i - startBin;
-      
-      // yBottom is the lower edge of the bin (lower frequency, higher Y pixel value)
-      const yBottom = h * (1 - relIndex / binCount);
-      // yTop is the upper edge of the bin (higher frequency, lower Y pixel value)
-      const yTop = h * (1 - (relIndex + 1) / binCount);
-      
-      // Snap to integer pixels to avoid sub-pixel rendering gaps
-      const yDraw = Math.floor(yTop);
-      const hDraw = Math.ceil(yBottom) - yDraw;
-
-      spectroCtx.fillStyle = colormapFn(norm);
-      spectroCtx.fillRect(x, yDraw, 1, hDraw);
+  // The new columns, all alike, as one image: each row's color looked up in the colormap's
+  // table (colormaps.js), as the BirdNET website's spectrogram does, instead of a rectangle
+  // per frequency bin, each with a color computed as text
+  if (spectroColumns?.width !== columnsNeeded || spectroColumns.height !== h) {
+    spectroColumns = spectroCtx.createImageData(columnsNeeded, h);
+  }
+  const px = spectroColumns.data, lut = colormapLut, range = spectroMaxDb - spectroMinDb;
+  for (let y = 0; y < h; y++) {
+    const i = rowBin[y];
+    let r = 0, g = 0, b = 0;   // a row no bin covers stays black
+    if (i >= 0) {
+      // dB to 0..1, linear as in BirdNET Live, then to the table's 256 colors
+      const norm = (dataArray[i] - spectroMinDb) / range;
+      const k = 3 * (norm > 0 ? Math.min(255, Math.floor(norm * 256)) : 0);
+      r = lut[k]; g = lut[k + 1]; b = lut[k + 2];
+    }
+    for (let c = 0, o = y * columnsNeeded * 4; c < columnsNeeded; c++, o += 4) {
+      px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
     }
   }
+  spectroCtx.putImageData(spectroColumns, w - columnsNeeded, 0);
 }
 
 /* ==========================================================================
@@ -1728,7 +1731,7 @@ function initBirdBox() {
     bb.setBoxes(birdboxConf, birdboxGap);
     if (birdboxEnabled) {
       bb.enable();
-      if (isListening && audioContext) bb.start(audioContext.sampleRate);
+      if (isListening && audioContext) startBirdBox(bb);
     }
   };
   if (window.BirdBoxLive) connect();
@@ -1739,6 +1742,12 @@ function initBirdBox() {
       if (!birdboxConnected && birdboxEnabled) updateBirdBoxDisplay({ state: "error", message: "" });
     }, { once: true });
   }
+}
+
+/** BirdBox starts listening, on the detection's audio at 32 kHz (detector.onAudio). */
+function startBirdBox(bb = birdBox()) {
+  const d = detector();
+  if (bb && d) bb.start(d.sampleRate);
 }
 
 function setBirdBoxEnabled(on) {
@@ -1752,7 +1761,7 @@ function setBirdBoxEnabled(on) {
   }
   if (on) {
     bb.enable();
-    if (isListening && audioContext) bb.start(audioContext.sampleRate);
+    if (isListening && audioContext) startBirdBox(bb);
   } else {
     bb.disable();
   }
@@ -1776,8 +1785,11 @@ function formatPhraseGap(v) {
 /** The live spectrogram as BirdBox draws on it: its right edge is now. */
 function spectrogramView() {
   if (!spectroCanvas) return null;
-  const width = spectroCanvas.clientWidth || spectroCanvas.width;
-  const height = spectroCanvas.clientHeight || spectroCanvas.height;
+  // Its size in CSS pixels, which resizeSpectrogramCanvas gives its bitmap too: reading
+  // clientWidth instead would make the browser bring styles and layout up to date first,
+  // on every frame BirdBox draws
+  const width = spectroCanvas.width;
+  const height = spectroCanvas.height;
   return {
     width,
     height,

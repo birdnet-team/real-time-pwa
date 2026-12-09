@@ -5,9 +5,11 @@
  * This follows the BirdBox tab of the BirdNET website (birdnet-team/birdnet-website,
  * dev branch: public/js/demo/birdbox-tab.js) while it records:
  *
- * - The microphone's audio is converted to 32 kHz as it arrives (resample.js) and
- *   BirdBox (Just-Bird) runs on it as a stream (birdbox-stream.js): each 3 s window
- *   is detected once, as soon as the audio reaches its end, and its boxes are final.
+ * - The microphone's audio is converted to 32 kHz as it arrives (resample.js: the
+ *   app hands over the detection's, so it is converted once for both, as on the
+ *   website) and BirdBox (Just-Bird) runs on it as a stream (birdbox-stream.js): each
+ *   3 s window is detected once, as soon as the audio reaches its end, and its boxes
+ *   are final.
  * - The windows' boxes are fused as BirdBox's graph does (birdbox-fusion.js), at the
  *   confidence and phrase gap of the app's settings (by default the website's: 0.15
  *   and 0.05 s).
@@ -87,6 +89,23 @@ class BirdBoxLive {
     this.preloading = null;
     this.canvas = null;
     this.frame = 0;
+    // Asked once, read on every frame
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null;
+    // The tags' widths by label, kept as the BirdNET website keeps them instead of
+    // measuring every label on every frame; measured anew once a font has loaded
+    this.labelWidths = new Map();
+    document.fonts?.addEventListener?.('loadingdone', () => { this.labelWidths.clear(); this.requestDraw(); });
+  }
+
+  /** A tag's width for `label`, in the font set on ctx (LABEL_FONT). */
+  _labelWidth(ctx, label) {
+    let w = this.labelWidths.get(label);
+    if (w === undefined) {
+      w = ctx.measureText(label).width;
+      // While a font loads, the width may still change
+      if (document.fonts?.status !== 'loading') this.labelWidths.set(label, w);
+    }
+    return w;
   }
 
   /**
@@ -615,7 +634,7 @@ class BirdBoxLive {
     this.past = this.past.filter(b => X(b.t1) >= -50);
 
     const items = this.past.filter(b => visible(b.t0, b.t1)).map(b => ({ ...b, dashed: false, pop: 1 }));
-    const s = this.session, clock = performance.now(), calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const s = this.session, clock = performance.now(), calm = !!this.reducedMotion?.matches;
     if (s) {
       // The detection line: where BirdBox has got to, behind the microphone
       if (s.open && s.analyzedTo != null) {
@@ -663,7 +682,7 @@ class BirdBoxLive {
       // The species on a tag above the box. Where another tag is there already (boxes
       // that reach the top of the spectrogram all put theirs in its top row), the tag
       // goes inside the box, one row down at a time, and only if none is free, nowhere
-      const tw = ctx.measureText(it.label).width + 8, tx = Math.max(v.labelLeft || 0, Math.min(x0, v.width - tw));
+      const tw = this._labelWidth(ctx, it.label) + 8, tx = Math.max(v.labelLeft || 0, Math.min(x0, v.width - tw));
       const free = y => !tags.some(o => o.x < tx + tw + 2 && o.x + o.w + 2 > tx && Math.abs(o.y - y) < 16);
       let ty = Math.max(14, y0 - 2);
       if (!free(ty)) {

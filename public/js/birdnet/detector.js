@@ -39,6 +39,8 @@ class Detector {
     this.onStatus = null;      // (status) => void
     this.onResult = null;      // ({ detections, ms }) => void
     this.onRateLowered = null; // (rate) => void
+    this.onAudio = null;       // (pcm) => void: the audio as converted to 32 kHz, for BirdBox
+    this.sampleRate = SR;      // onAudio's
     this.threshold = 0.35;
     this.sensitivity = 1;
     this.rate = RATE.max;
@@ -233,6 +235,8 @@ class Detector {
     for (let i = 0, w = s.written % n; i < out.length; i++, w = (w + 1) % n) s.ring[w] = out[i];
     s.written += out.length;
     this._pump(s);
+    // BirdBox needs the same 32 kHz audio: converted once for both, as in the BirdNET website
+    if (out.length) this.onAudio?.(out);
   }
 
   /** Samples from..to-1 (to - from <= the ring's length) of the session's 32 kHz audio. */

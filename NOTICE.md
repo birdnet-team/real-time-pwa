@@ -46,7 +46,8 @@ cover them.
 | `models/geo/` on the deployed site | Apache-2.0, with an acceptable use policy | BirdNET+ Geomodel V4.0, from its [release v4.0](https://github.com/birdnet-team/geomodel/releases/tag/v4.0); see `LICENSE-MODELS.md` and `ACCEPTABLE_USE.md` there. The model is unchanged; `index.json` maps its outputs to the audio model's labels. |
 | `models/birdbox/` on the deployed site | AGPL-3.0 | BirdBox 2.2 (Just-Bird, FP16, ONNX), from [BirdBox](https://github.com/birdnet-team/BirdBox) release v2.2.0, at the commit pinned in `scripts/fetch-models.mjs`, YOLO11 weights trained with Ultralytics. Changes: `scripts/fetch-models.mjs` takes the two graphs stored in the model out as two files (`*.spectrogram.onnx`, `*.detect.onnx`), with the weights unchanged. The license text is served next to them as `LICENSE-AGPL-3.0`. |
 | `models/sample/BirdNET_soundscape_32kHz.flac` on the deployed site | MIT | Example soundscape `birdnet_analyzer/example/soundscape.wav` of [BirdNET-Analyzer](https://github.com/birdnet-team/BirdNET-Analyzer) (Copyright (c) 2024 birdnet-team, MIT License), resampled from 48 kHz to 32 kHz, as the BirdNET website ships it. |
-| `vendor/` on the deployed site | Their own licenses | Copied from `node_modules` at build time: [Bootstrap](https://github.com/twbs/bootstrap) (MIT), [Bootstrap Icons](https://github.com/twbs/icons) (MIT), [D3](https://github.com/d3/d3) (ISC), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). |
+| `public/js/colormaps.js` | ISC | The spectrogram's colormaps, as tables of colors taken from [d3-scale-chromatic](https://github.com/d3/d3-scale-chromatic) (Copyright 2010-2024 Mike Bostock, ISC License, stated in the file). |
+| `vendor/` on the deployed site | Their own licenses | Copied from `node_modules` at build time: [Bootstrap](https://github.com/twbs/bootstrap) (MIT), [Bootstrap Icons](https://github.com/twbs/icons) (MIT), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) (MIT). |
 | Species photos | Each photo's own license | Not part of the app: loaded while the app runs from the BirdNET Species Metadata API (`birdnet.cornell.edu`), which crops and resizes them. Most are Creative Commons licensed (from iNaturalist and Wikimedia Commons), others © Macaulay Library. The app shows each photo's author, license and source under it, from the taxonomy of BirdNET Live (`models/v3/credits.json`). |
 | The recording used by `tests/e2e/smoke.test.mjs` | Public domain | Not part of the repository: [Fringilla coelebs.ogg](https://commons.wikimedia.org/wiki/File:Fringilla_coelebs.ogg) by Oona Räisänen, downloaded by the test. |
 
@@ -54,4 +55,5 @@ cover them.
 
 The build and the tests use npm packages that are not part of this repository and
 keep their own licenses (`package.json`): besides the ones in `vendor/` above,
-notably Eleventy and Playwright.
+notably Eleventy, Playwright and D3 (whose colormaps `tests/colormaps.test.mjs` checks
+`public/js/colormaps.js` against).
