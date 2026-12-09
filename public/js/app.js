@@ -528,6 +528,19 @@ function setupRecordButton() {
   
   // Initially disable until model loads
   btn.disabled = true;
+
+  // The pulse while listening (main.css) starts at the button's size and grows to
+  // 0.75rem around it: the scale it starts at, for the button's size now (its label,
+  // Start or Stop in the app's language, sets its width)
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      const w = btn.offsetWidth, h = btn.offsetHeight;
+      if (!w || !h) return;
+      const grow = 1.5 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+      btn.style.setProperty("--pulse-sx", (w / (w + grow)).toFixed(4));
+      btn.style.setProperty("--pulse-sy", (h / (h + grow)).toFixed(4));
+    }).observe(btn, { box: "border-box" });
+  }
   
   btn.addEventListener("click", async () => {
     if (!isListening) {
