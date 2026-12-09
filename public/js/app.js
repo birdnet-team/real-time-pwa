@@ -269,7 +269,7 @@ let inferenceRate = store.getFloat("bn_inference_rate", 1.0);   // windows per s
 if (!(inferenceRate >= 0.1 && inferenceRate <= 1)) inferenceRate = 1.0;
 let rumbleFilterFreq = store.getFloat("bn_rumble_freq", 200);
 let geoThreshold = store.getFloat("bn_v3_geo_threshold", 0.03);
-let birdboxEnabled = store.getBool("bn_birdbox_enabled", false); // BirdBox boxes on the spectrogram (off by default)
+let birdboxEnabled = store.getBool("bn_birdbox_enabled", true); // BirdBox boxes on the spectrogram (on by default)
 let birdboxConf = store.getFloat("bn_birdbox_conf", 0.15);  // BirdBox box confidence
 let birdboxGap = store.getFloat("bn_birdbox_gap", 0.05);    // BirdBox phrase gap, seconds
 
