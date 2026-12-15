@@ -1,15 +1,15 @@
-# Real Time PWA licensing notice
+# BirdBox Live licensing notice
 
 Copyright (c) 2025-2026 BirdNET-Team
 
-This file explains which license applies to which part of Real Time PWA, in this
+This file explains which license applies to which part of BirdBox Live, in this
 repository and in the app as it is deployed. The license texts themselves
 ([LICENSE](LICENSE), [LICENSE-AGPL-3.0](LICENSE-AGPL-3.0), and the license files of
 the models named below) are authoritative.
 
 ## Summary
 
-- **Real Time PWA's own code is MIT.** Source code, scripts, styles, pages,
+- **BirdBox Live's own code is MIT.** Source code, scripts, styles, pages,
   translations and documentation written by BirdNET-Team and contributors are
   licensed under the [MIT License](LICENSE), unless the table below says otherwise.
 - **The models are not part of this repository.** `scripts/fetch-models.mjs`
