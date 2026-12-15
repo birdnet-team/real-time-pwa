@@ -1,16 +1,16 @@
 <div align="center"><img width="300" alt="BirdNET+ logo" src="public/img/birdnet-logo-circle.png"></div>
 
-# real-time-pwa
+# BirdBox-Live
 
-> **Looking for BirdNET Live?** It is a separate project, the BirdNET app for Android, iOS and Windows: [birdnet-team/birdnet-live-app](https://github.com/birdnet-team/birdnet-live-app). This repository is **Real Time PWA**, an experiment that runs BirdNET in the web browser.
+> **Looking for BirdNET Live?** It is a separate project, the BirdNET app for Android, iOS and Windows: [birdnet-team/birdnet-live-app](https://github.com/birdnet-team/birdnet-live-app). This repository is **BirdBox Live**, a prototype that runs BirdBox with BirdNET in the web browser.
 
-**Real Time PWA** is a Progressive Web App (PWA) that brings the power of the BirdNET acoustic identification algorithm directly to your web browser. It allows you to identify bird species from their sounds in real-time using your device's microphone (requires microphone permission).
+**BirdBox Live** is a Progressive Web App (PWA) that prototypes [BirdBox](https://github.com/birdnet-team/BirdBox) together with the two other models: **BirdNET+ V3.0** and the **BirdNET+ Geomodel V4.0**. While it listens to your device's microphone (requires microphone permission), BirdBox draws boxes around bird sounds on the live spectrogram, BirdNET+ V3.0 identifies the species and names the boxes, and the geomodel filters them by your location.
 
 Key features:
-*   **Run offline**: All processing happens locally on your device, with BirdNET+ V3.0 running in [ONNX Runtime Web](https://onnxruntime.ai/). No audio data is ever uploaded to a server (models and assets are downloaded once and stored locally).
-*   **Real-Time Identification**: Visualizes sound via a spectrogram and provides instant species predictions (see [Detection](#detection)).
-*   **Location-Aware**: Uses your device's geolocation (optional) to filter predictions for species likely to be found in your area.
-*   **BirdBox (optional)**: Draws boxes around bird sounds on the live spectrogram and names them after what BirdNET detects (see [BirdBox](#birdbox)).
+*   **BirdBox**: Draws boxes around bird sounds on the live spectrogram and names them after what BirdNET detects (see [BirdBox](#birdbox)). It is on by default and can be switched off in the settings.
+*   **Real-Time Identification**: Visualizes sound via a spectrogram and provides instant species predictions with BirdNET+ V3.0 (see [Detection](#detection)).
+*   **Location-Aware**: Uses your device's geolocation (optional) and the geomodel to filter predictions for species likely to be found in your area.
+*   **Runs on your device**: All processing happens locally, with all three models running in [ONNX Runtime Web](https://onnxruntime.ai/). No audio data is ever uploaded to a server (models and assets are downloaded once and stored locally).
 *   **Offline Capable**: Once loaded, the app works without an internet connection.
 *   **Cross-Platform**: Runs on desktop and mobile browsers (Chrome, Safari, Firefox, Edge).
 
@@ -18,7 +18,7 @@ Key features:
 
 ## Usage
 
-You can access the live version of this project at: [https://birdnet-team.github.io/real-time-pwa/](https://birdnet-team.github.io/real-time-pwa/)
+You can access the live version of this project at: [https://birdnet-team.github.io/BirdBox-Live/](https://birdnet-team.github.io/BirdBox-Live/)
 
 To install the PWA on your device, open the site in a compatible browser (e.g., Chrome, Edge, Firefox) and follow the prompts to add it to your home screen or desktop (choose "Install App" when prompted).
 
@@ -26,8 +26,8 @@ To install the PWA on your device, open the site in a compatible browser (e.g., 
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/birdnet-team/real-time-pwa.git
-   cd real-time-pwa
+   git clone https://github.com/birdnet-team/BirdBox-Live.git
+   cd BirdBox-Live
    ```
 
 2. Build and run the site locally:
@@ -36,7 +36,7 @@ To install the PWA on your device, open the site in a compatible browser (e.g., 
    npm run serve
    ```
    The first `npm run serve` or `npm run build` downloads the models (about 92 MB, see [Models](#models)).
-3. Open your browser and navigate to `http://localhost:8080/real-time-pwa/` to view the site.
+3. Open your browser and navigate to `http://localhost:8080/BirdBox-Live/` to view the site.
 
 ## Detection
 
@@ -74,7 +74,7 @@ Pull requests to `main` need the CI workflow (`.github/workflows/ci.yaml`) to pa
 
 ## License
 
-Real Time PWA's own source code is licensed under the [MIT License](LICENSE).
+BirdBox Live's own source code is licensed under the [MIT License](LICENSE).
 
 The models are not part of this repository: `scripts/fetch-models.mjs` downloads them at build time, and the deployed app serves them. Each keeps its own license:
 

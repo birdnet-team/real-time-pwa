@@ -25,7 +25,7 @@ import { chromium } from 'playwright';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = join(ROOT, '_site');
-const PREFIX = '/real-time-pwa/';
+const PREFIX = '/BirdBox-Live/';
 const SPECIES = 'Fringilla coelebs';
 const LOCATION = { latitude: 50.83, longitude: 12.92 };   // Chemnitz
 const ABSENT = 'Haemorhous mexicanus';   // House Finch, North American: not expected in Chemnitz
@@ -42,7 +42,7 @@ const sha256 = buf => createHash('sha256').update(buf).digest('hex');
 async function testAudio() {
   if (existsSync(AUDIO.path) && sha256(readFileSync(AUDIO.path)) === AUDIO.sha256) return readFileSync(AUDIO.path);
   // Wikimedia asks automated clients to name themselves
-  const res = await fetch(AUDIO.url, { headers: { 'User-Agent': 'real-time-pwa-ci/1.0 (https://github.com/birdnet-team/real-time-pwa)' } });
+  const res = await fetch(AUDIO.url, { headers: { 'User-Agent': 'birdbox-live-ci/1.0 (https://github.com/birdnet-team/BirdBox-Live)' } });
   if (!res.ok) throw new Error(`test audio: HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (sha256(buf) !== AUDIO.sha256) throw new Error('test audio: checksum mismatch');

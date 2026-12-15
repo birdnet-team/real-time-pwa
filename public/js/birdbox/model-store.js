@@ -11,7 +11,7 @@
  */
 import { CONFIG } from './config.js';
 
-export const CACHE_NAME = 'real-time-pwa-birdbox-models-v1';
+export const CACHE_NAME = 'birdbox-live-models-v1';
 const inflight = new Map();
 let manifestPromise = null;
 

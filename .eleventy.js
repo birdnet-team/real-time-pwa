@@ -32,7 +32,7 @@ module.exports = function (eleventyConfig) {
   eleventyConfig.addPassthroughCopy({ "LICENSE-AGPL-3.0": "models/birdbox/LICENSE-AGPL-3.0" });
 
   return {
-    pathPrefix: "/real-time-pwa/",
+    pathPrefix: "/BirdBox-Live/",
     dir: { input: "src", includes: "_includes", output: "_site" },
     markdownTemplateEngine: "njk",
     htmlTemplateEngine: "njk",

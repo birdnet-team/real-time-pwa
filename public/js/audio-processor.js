@@ -1,5 +1,5 @@
 /**
- * Real Time PWA - Audio Processor Worklet
+ * BirdBox Live - Audio Processor Worklet
  * Replaces the deprecated ScriptProcessorNode.
  * Buffers audio frames and sends them to the main thread via MessagePort.
  */
