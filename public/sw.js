@@ -204,9 +204,22 @@ function asRequested(response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
+// The repository, and with it the site, moves from /real-time-pwa/ to /BirdBox-Live/ (the app
+// is renamed BirdBox Live). Once the old address answers 404, an installed copy opens the same
+// page at the new one instead of GitHub's 404 page.
+const NEW_PATH = "/BirdBox-Live/";
+
 async function handleNetworkFirst(request) {
   try {
-    return await fetch(request);
+    const response = await fetch(request);
+    if (request.mode === "navigate" && response.status === 404) {
+      const scopePath = new URL(self.registration.scope).pathname;
+      const url = new URL(request.url);
+      if (scopePath !== NEW_PATH && url.pathname.startsWith(scopePath)) {
+        return Response.redirect(new URL(NEW_PATH + url.pathname.slice(scopePath.length) + url.search, url.origin).href, 302);
+      }
+    }
+    return response;
   } catch {
     // Fallback to root for navigation only: a script or data file must fail, not get the page
     if (request.mode !== "navigate") return Response.error();
